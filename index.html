@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#0b0d10">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <!-- Nastavitve so v CONFIG na začetku skripte. Proxy (worker.js) je neobvezen. -->
 <style>
 /* VOICE  nočna kontrolna soba enega človeka: zbrano, bogato, vsak svet v svoji luči
@@ -38,7 +39,7 @@ a{color:inherit;text-decoration:none}a:focus-visible,button:focus-visible{outlin
 .bar button{width:40px;height:40px;border-radius:50%;border:1px solid var(--hair);background:transparent;color:var(--ink);cursor:pointer;display:grid;place-items:center;transition:background .2s,transform .5s var(--ease)}
 .bar button:hover{background:rgba(255,255,255,.08)}.bar button.spin{transform:rotate(360deg)}
 .dash{display:grid;gap:10px;padding:0 12px 12px;height:calc(100vh - 58px);grid-template-columns:1.12fr 1fr 1fr 1.1fr;grid-template-rows:minmax(0,.95fr) minmax(0,1.2fr) minmax(0,1fr);
-  grid-template-areas:"wx lal cry ai" "wx eq eq ai" "gob ch stk tcg"}
+  grid-template-areas:"wx lal cry ai" "wx eq eq gm" "gob ch stk tcg"}
 .t{position:relative;border-radius:20px;overflow:hidden;display:flex;flex-direction:column;gap:8px;min-height:0;padding:14px 16px;animation:rise .8s var(--ease) both;animation-delay:calc(var(--i,0)*70ms)}
 .open{background:none;border-radius:0;padding:6px 6px 4px}
 .th{display:flex;align-items:baseline;gap:10px;flex:none;position:relative;z-index:2}
@@ -50,8 +51,8 @@ a{color:inherit;text-decoration:none}a:focus-visible,button:focus-visible{outlin
 .r{display:grid;grid-template-columns:3.4em minmax(0,1fr) 30% 4.6em;gap:10px;align-items:center;padding:5px 4px;border-top:1px solid var(--hair);white-space:nowrap;transition:background .2s;border-radius:4px}
 .r:hover{background:rgba(255,255,255,.04)}.r b{font-weight:600}.r .p{text-align:right;font-variant-numeric:tabular-nums}.r .c{text-align:right;font-size:.9em;font-variant-numeric:tabular-nums}.r svg{width:100%;height:20px;display:block}
 .r .nm{overflow:hidden;text-overflow:ellipsis;color:var(--mute);font-size:.88em}
-@media (max-width:1100px),(max-height:640px){.dash{height:auto;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:minmax(320px,auto);grid-template-areas:"wx wx" "lal cry" "eq eq" "ai ai" "gob ch" "stk tcg"}.wx{min-height:680px}.eq{min-height:420px}.ai{min-height:560px}}
-@media (max-width:640px){.dash{grid-template-columns:minmax(0,1fr);grid-template-areas:"wx" "lal" "cry" "eq" "ai" "gob" "ch" "stk" "tcg"}.bar .dt,.bar .upd{display:none}.bar #clock{font-size:32px}}
+@media (max-width:1100px),(max-height:640px){.dash{height:auto;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:minmax(320px,auto);grid-template-areas:"wx wx" "lal cry" "eq eq" "ai gm" "gob ch" "stk tcg"}.wx{min-height:680px}.eq{min-height:420px}.ai,.pt{min-height:420px}}
+@media (max-width:640px){.dash{grid-template-columns:minmax(0,1fr);grid-template-areas:"wx" "gm" "lal" "cry" "eq" "ai" "gob" "ch" "stk" "tcg"}.bar .dt,.bar .upd{display:none}.bar #clock{font-size:32px}}
 </style>
 <header class="bar"><span class="me">Filip</span><span class="dt" id="date"></span><span class="sp"></span><span class="upd" id="upd">nalagam…</span><span class="cn" id="clock">--:--</span>
   <button id="refresh" type="button" aria-label="Osveži podatke"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></button></header>
@@ -142,16 +143,29 @@ a{color:inherit;text-decoration:none}a:focus-visible,button:focus-visible{outlin
 .nw b{font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.28;transition:color .2s}
 .nw small{color:var(--mute);font-size:.8em;display:block;margin-top:2px}
 .nw.lead{grid-template-columns:minmax(0,1fr);padding:4px 0 12px;border-top:0}
-.nw.lead .n{display:none}.nw.lead b{font:400 clamp(24px,3.4vh,36px)/1.08 'Instrument Serif',serif;-webkit-line-clamp:3}
+.nw.lead .n{display:none}.nw.lead b{font:400 clamp(22px,3vh,32px)/1.08 'Instrument Serif',serif;-webkit-line-clamp:2}
 .nw.lead .kick{font-size:.8em;color:#ff6b4a;font-weight:600;margin-bottom:6px;display:block}
-.pp{flex:none;border-top:1px solid var(--hair);padding-top:8px}.pp h3{font:italic 400 1.3em/1 'Instrument Serif',serif;margin:0 0 4px}
-.pp a{display:grid;grid-template-columns:3.4em minmax(0,1fr);gap:8px;padding:3px 0;font-size:.9em}.pp a span:first-child{color:#ff6b4a;font-weight:600;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.pp a span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pp a:hover span:last-child{color:#ff8a6a}
 </style>
 <section class="t open ai" style="--i:3" aria-label="AI novice">
   <div class="th"><h2 class="tt">AI in tech</h2><span class="s">Hacker News, 48 ur</span><a class="lk" href="https://news.ycombinator.com/">HN</a></div>
   <div class="news fill" id="hn"><p class="err">Nalagam…</p></div>
-  <div class="pp"><h3>Članki dneva</h3><div id="papers"></div></div>
+</section>
+
+<style>
+.pt{grid-area:gm;background:#eef1f4;color:#11161c}
+.pt .th .s{color:#4a5563;opacity:1}
+.pt .cnt{display:flex;align-items:flex-end;gap:10px;flex:none}.pt .cnt b{font-size:clamp(48px,8vh,92px);color:#1f5cf0}.pt .cnt span{font-size:.88em;color:#4a5563;padding-bottom:.35em;line-height:1.3}
+.ml{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;padding:6px 0;border-top:1px solid #d6dce3;transition:transform .25s var(--ease)}
+.ml:hover{transform:translateX(4px)}.ml b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ml time{color:#4a5563;font-size:.82em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ml span{grid-column:1/-1;font-size:.86em;color:#4a5563;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ml:hover b{color:#1f5cf0}
+.gbtn{align-self:flex-start;font:600 .95em Inter,sans-serif;height:44px;padding:0 18px;border-radius:999px;border:0;background:#11161c;color:#fff;cursor:pointer;transition:transform .2s}
+.gbtn:hover{transform:translateY(-1px)}.gbtn:focus-visible{outline:2px solid #1f5cf0;outline-offset:2px}
+.pt .note{font-size:.85em;color:#4a5563;line-height:1.45}
+</style>
+<section class="t pt" style="--i:4" aria-label="Pošta">
+  <div class="th"><h2 class="tt">Pošta</h2><span class="s" id="mailWho">Gmail, nabiralnik</span><a class="lk" href="https://mail.google.com/mail/u/0/#inbox">Gmail</a></div>
+  <div class="cnt" id="mailCnt" hidden><b class="cn" id="mailN">0</b><span id="mailTxt">neprebranih<br>v glavnem nabiralniku</span></div>
+  <div class="rows fill" id="mail"></div>
 </section>
 
 <style>
@@ -238,7 +252,7 @@ a{color:inherit;text-decoration:none}a:focus-visible,button:focus-visible{outlin
 .cd:hover .im::after{opacity:1}
 .cd .pc{position:absolute;left:50%;bottom:-.5em;transform:translateX(-50%);background:#eaf6f8;color:#08222a;border-radius:999px;padding:1px 7px;font:700 .72em Inter,sans-serif;white-space:nowrap;box-shadow:0 4px 10px rgba(0,0,0,.35);z-index:2;font-variant-numeric:tabular-nums}
 .cd .pc i{font-style:normal;font-weight:600;margin-left:4px}
-.fan .pc{}@container (max-height:120px){.cd .pc{display:none}}
+.fan .pc{}@container (max-height:84px){.cd .pc{display:none}}
 .set{font-size:.8em;opacity:.8;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 <section class="t tcg" style="--i:8" aria-label="Pokémon karte">
@@ -255,6 +269,7 @@ a{color:inherit;text-decoration:none}a:focus-visible,button:focus-visible{outlin
 // ================= NASTAVITVE =================
 const CONFIG = {
   lat: 46.3258, lon: 14.9211,
+  googleClientId: '', // Google OAuth Client ID za Gmail (navodila v README)
   proxy: '', // npr. 'https://dash-proxy.<ime>.workers.dev/' (glej worker.js)
   channels: [
     {n: 'Reed Timmer', id: 'UCV6hWxB0-u_IX7e-h4fEBAw', h: 'reedtimmerwx'},
@@ -503,12 +518,6 @@ async function hn() {
       return i === 0 ? `<a class="nw lead" href="${href}"><span><span class="kick">Najbolj odmevno ta hip</span><b>${esc(h.title)}</b><small>${meta}</small></span></a>` : `<a class="nw" href="${href}"><span class="n cn">${i + 1}</span><span><b>${esc(h.title)}</b><small>${meta}</small></span></a>`; }).join('') || '<p class="err">V 48 urah ni odmevnih AI zgodb.</p>';
   } catch (e) { fail('hn', 'Hacker News', 'https://news.ycombinator.com/'); }
 }
-async function papers() {
-  try {
-    const r = await get('https://huggingface.co/api/daily_papers?limit=30');
-    $('papers').innerHTML = (r || []).sort((a, b) => (b.paper?.upvotes || 0) - (a.paper?.upvotes || 0)).slice(0, 3).map(p => `<a href="https://huggingface.co/papers/${esc(p.paper?.id)}"><span>▲ ${p.paper?.upvotes || 0}</span><span>${esc(p.title || p.paper?.title)}</span></a>`).join('');
-  } catch (e) { $('papers').innerHTML = '<a href="https://huggingface.co/papers"><span></span><span>Hugging Face papers</span></a>'; }
-}
 
 // ================= CHASERJI =================
 let feeds = {};
@@ -630,8 +639,49 @@ async function tcg() {
     if (s) $('newset').innerHTML = `najnovejši set <b>${esc(s.name)}</b> · ${esc(fmt(String(s.releaseDate).replace(/\//g, '-') + 'T12:00', {day: 'numeric', month: 'numeric', year: 'numeric'}))} · ${esc(s.total)} kart`; } catch (e) {}
 }
 
+// ================= GMAIL =================
+// Google OAuth Client ID (navodila v README). Pošta se bere samo v tvojem brskalniku, nič se ne shranjuje drugje.
+const GMAIL = {clientId: CONFIG.googleClientId, scope: 'https://www.googleapis.com/auth/gmail.readonly', q: 'is:unread in:inbox category:primary'};
+let gTok = null, gClient = null;
+try { const t = JSON.parse(localStorage.getItem('gtok') || 'null'); if (t && t.exp > Date.now() + 60e3) gTok = t; } catch (e) {}
+function mailButton(txt) {
+  $('mailCnt').hidden = true;
+  if (!GMAIL.clientId) { $('mail').innerHTML = '<p class="note">Za prikaz pošte vpiši Google OAuth Client ID v <b>CONFIG.googleClientId</b>. Navodila so v README.</p>'; return; }
+  $('mail').innerHTML = `<p class="note">${esc(txt)}</p><button class="gbtn" type="button" id="gconnect">Poveži Gmail</button>`;
+  $('gconnect').addEventListener('click', () => {
+    if (!window.google?.accounts?.oauth2) { $('mail').insertAdjacentHTML('beforeend', '<p class="note">Googlova prijava se še nalaga, poskusi znova.</p>'); return; }
+    gClient = gClient || google.accounts.oauth2.initTokenClient({client_id: GMAIL.clientId, scope: GMAIL.scope, callback: r => {
+      if (r.error || !r.access_token) { mailButton('Prijava ni uspela. Poskusi znova.'); return; }
+      gTok = {t: r.access_token, exp: Date.now() + (r.expires_in || 3600) * 1000};
+      try { localStorage.setItem('gtok', JSON.stringify(gTok)); } catch (e) {}
+      mail(); }});
+    gClient.requestAccessToken({prompt: localStorage.getItem('gok') ? '' : 'consent'});
+  });
+}
+async function gapi(path) {
+  const r = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/' + path, {headers: {Authorization: 'Bearer ' + gTok.t}});
+  if (r.status === 401) { gTok = null; try { localStorage.removeItem('gtok'); } catch (e) {} throw new Error('auth'); }
+  if (!r.ok) throw new Error(r.status); return r.json();
+}
+const sender = f => { const m = /^\s*"?([^"<]+?)"?\s*<.+>\s*$/.exec(f || ''); return (m ? m[1] : (f || '')).trim(); };
+async function mail() {
+  if (!gTok || gTok.exp < Date.now() + 30e3) { gTok = null; mailButton('Poveži svoj Gmail, da tu vidiš neprebrana sporočila. Dostop velja eno uro, nato klikneš znova.'); return; }
+  try {
+    const [list, prof] = await Promise.all([gapi('messages?maxResults=8&q=' + encodeURIComponent(GMAIL.q)), gapi('profile').catch(() => null)]);
+    try { localStorage.setItem('gok', '1'); } catch (e) {}
+    if (prof?.emailAddress) $('mailWho').textContent = prof.emailAddress;
+    const ids = (list.messages || []).map(m => m.id);
+    const msgs = await Promise.all(ids.map(id => gapi(`messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject`).catch(() => null)));
+    $('mailCnt').hidden = false;
+    countUp($('mailN'), list.resultSizeEstimate ?? ids.length, v => Math.round(v));
+    $('mailTxt').innerHTML = (list.resultSizeEstimate === 1 ? 'neprebrano' : 'neprebranih') + '<br>v glavnem nabiralniku';
+    $('mail').innerHTML = msgs.filter(Boolean).map(m => { const h = Object.fromEntries((m.payload?.headers || []).map(x => [x.name.toLowerCase(), x.value])), d = new Date(+m.internalDate), today = todayStr() === new Intl.DateTimeFormat('sv-SE', {timeZone: TZ}).format(d);
+      return `<a class="ml" href="https://mail.google.com/mail/u/0/#inbox/${encodeURIComponent(m.threadId)}"><b>${esc(sender(h.from))}</b><time>${esc(today ? fmt(d, {hour: '2-digit', minute: '2-digit'}) : fmt(d, {day: 'numeric', month: 'numeric'}))}</time><span>${esc(h.subject || '(brez zadeve)')}</span></a>`; }).join('') || '<p class="note">Vse prebrano. Lepo.</p>';
+  } catch (e) { if (e.message === 'auth') mailButton('Dostop je potekel. Poveži znova.'); else $('mail').innerHTML = '<p class="note">Gmail se ni odzval. Poskusi z osvežitvijo.</p>'; }
+}
+
 // ================= PRILEGANJE (brez drsenja) =================
-const FIT = ['games', 'coins', 'stocks', 'hn', 'near'];
+const FIT = ['games', 'coins', 'stocks', 'hn', 'near', 'mail'];
 function fitAll() { FIT.forEach(id => { const el = $(id); if (!el) return; const kids = [...el.children]; kids.forEach(k => k.style.display = '');
   const H = el.clientHeight; if (matchMedia('(max-width:1100px),(max-height:640px)').matches) return; kids.forEach(k => { if (k.offsetTop + k.offsetHeight > H + 1) k.style.display = 'none'; }); }); }
 const moFit = new MutationObserver(() => requestAnimationFrame(fitAll)); FIT.forEach(id => moFit.observe($(id), {childList: true}));
@@ -641,7 +691,7 @@ document.fonts?.ready.then(() => { fitAll(); drawHourly(); drawMap(); });
 // ================= ZAGON =================
 const tick = () => { $('clock').textContent = fmt(Date.now(), {hour: '2-digit', minute: '2-digit'}); $('date').textContent = fmt(Date.now(), {weekday: 'long', day: 'numeric', month: 'long'}); };
 function all() {
-  [weather, inat, lakers, luka, crypto, stocks, hn, papers, quakes, nearQ, hot, volcanoes, kp, tcg].forEach(f => { try { f(); } catch (e) { console.warn(e); } });
+  [weather, inat, lakers, luka, crypto, stocks, hn, mail, quakes, nearQ, hot, volcanoes, kp, tcg].forEach(f => { try { f(); } catch (e) { console.warn(e); } });
   moon(); $('upd').textContent = 'osveženo ' + fmt(Date.now(), {hour: '2-digit', minute: '2-digit'});
 }
 tick(); setInterval(tick, 15e3);
