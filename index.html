@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Filipov dashboard</title>
+<meta name="description" content="Osebni dashboard: vreme Rečica ob Savinji, Lakers, trgi, AI, potresi, gobe, chaserji, Pokémon karte.">
+<meta name="theme-color" content="#0b0d10">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<!-- Nastavitve so v CONFIG na začetku skripte. Proxy (worker.js) je neobvezen. -->
+<style>
+/* VOICE  nočna kontrolna soba enega človeka: zbrano, bogato, vsak svet v svoji luči
+   IDEA   stadionski semafor + terenski zvezek: ozke težke številke kot na semaforju, ležeči serif kot zapis v zvezek
+   PICTURE živa dolina čez celo vremensko ploščico, Tihi ocean v sredini potresnega zemljevida, gozdna tla z gobami, pahljača holo kart
+   COLOUR noč #0b0d10 za vse; barvne ploščice (nebo, Lakers, bazalt, gozd, film, teal) izmenično z odprtimi tipografskimi polji
+   TYPE   Archivo ozki 62 % za številke, Instrument Serif ležeči za naslove, Inter za besedilo
+   LAYOUT 4 × 3 čez 100vh z različnimi višinami vrstic; pod 1100 px ena pod drugo */
+:root{color-scheme:dark;--g:#0b0d10;--ink:#eef0f2;--mute:#8e959d;--hair:rgba(255,255,255,.09);--up:#35d07f;--dn:#ff5a4e;--ease:cubic-bezier(.2,.7,.15,1)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--g);color:var(--ink);font:clamp(13px,1.45vh,16px)/1.4 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;opacity:.07;mix-blend-mode:overlay;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+a{color:inherit;text-decoration:none}a:focus-visible,button:focus-visible{outline:2px solid #8fd3ff;outline-offset:2px;border-radius:6px}
+.cn{font-family:Archivo,sans-serif;font-stretch:62%;font-weight:800;line-height:.86;font-variant-numeric:tabular-nums;letter-spacing:-.005em}
+.sr{font-family:'Instrument Serif',Georgia,serif;font-style:italic;font-weight:400}
+.up{color:var(--up)}.dn{color:var(--dn)}.mute{color:var(--mute)}.err{color:var(--mute);font-size:.9em}
+@keyframes rise{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.bar{display:flex;align-items:center;gap:16px;height:58px;padding:0 18px}
+.bar .me{font:italic 400 30px/1 'Instrument Serif',serif}.bar .dt{color:var(--mute);font-size:14px;padding-top:6px}
+.bar .sp{flex:1}.bar .upd{color:var(--mute);font-size:13px}
+.bar #clock{font-size:40px}
+.bar button{width:40px;height:40px;border-radius:50%;border:1px solid var(--hair);background:transparent;color:var(--ink);cursor:pointer;display:grid;place-items:center;transition:background .2s,transform .5s var(--ease)}
+.bar button:hover{background:rgba(255,255,255,.08)}.bar button.spin{transform:rotate(360deg)}
+.dash{display:grid;gap:10px;padding:0 12px 12px;height:calc(100vh - 58px);grid-template-columns:1.12fr 1fr 1fr 1.1fr;grid-template-rows:minmax(0,.95fr) minmax(0,1.2fr) minmax(0,1fr);
+  grid-template-areas:"wx lal cry ai" "wx eq eq ai" "gob ch stk tcg"}
+.t{position:relative;border-radius:20px;overflow:hidden;display:flex;flex-direction:column;gap:8px;min-height:0;padding:14px 16px;animation:rise .8s var(--ease) both;animation-delay:calc(var(--i,0)*70ms)}
+.open{background:none;border-radius:0;padding:6px 6px 4px}
+.th{display:flex;align-items:baseline;gap:10px;flex:none;position:relative;z-index:2}
+.tt{font:italic 400 1.9em/1 'Instrument Serif',serif;margin:0;white-space:nowrap}
+.th .s{opacity:.6;font-size:.85em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.th .lk{margin-left:auto;font-size:.82em;opacity:.6;white-space:nowrap;border-bottom:1px solid currentColor;transition:opacity .2s}.th .lk:hover{opacity:1}
+.fill{flex:1;min-height:0;position:relative;overflow:hidden}.fill>svg{position:absolute;inset:0;width:100%;height:100%}
+.rows{display:grid;align-content:start}
+.r{display:grid;grid-template-columns:3.4em minmax(0,1fr) 30% 4.6em;gap:10px;align-items:center;padding:5px 4px;border-top:1px solid var(--hair);white-space:nowrap;transition:background .2s;border-radius:4px}
+.r:hover{background:rgba(255,255,255,.04)}.r b{font-weight:600}.r .p{text-align:right;font-variant-numeric:tabular-nums}.r .c{text-align:right;font-size:.9em;font-variant-numeric:tabular-nums}.r svg{width:100%;height:20px;display:block}
+.r .nm{overflow:hidden;text-overflow:ellipsis;color:var(--mute);font-size:.88em}
+@media (max-width:1100px),(max-height:640px){.dash{height:auto;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:minmax(320px,auto);grid-template-areas:"wx wx" "lal cry" "eq eq" "ai ai" "gob ch" "stk tcg"}.wx{min-height:680px}.eq{min-height:420px}.ai{min-height:560px}}
+@media (max-width:640px){.dash{grid-template-columns:minmax(0,1fr);grid-template-areas:"wx" "lal" "cry" "eq" "ai" "gob" "ch" "stk" "tcg"}.bar .dt,.bar .upd{display:none}.bar #clock{font-size:32px}}
+</style>
+<header class="bar"><span class="me">Filip</span><span class="dt" id="date"></span><span class="sp"></span><span class="upd" id="upd">nalagam…</span><span class="cn" id="clock">--:--</span>
+  <button id="refresh" type="button" aria-label="Osveži podatke"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></button></header>
+<main class="dash">
+
+<style>
+.wx{grid-area:wx;padding:0;color:#eef2ff;background:#0b1530}
+.wx>svg.scene{position:absolute;inset:0;width:100%;height:100%}
+.wx::after{content:"";position:absolute;inset:38% 0 0;background:linear-gradient(to bottom,transparent,rgba(5,8,14,.78) 28%,rgba(5,8,14,.94));pointer-events:none}
+.wx[data-sky=day]{--hink:#06182a}.wx[data-sky=grey]{--hink:#0d1720}.wx[data-sky=storm],.wx[data-sky=night]{--hink:#f2f5ff}
+.wtop{position:relative;z-index:1;padding:16px 20px 0;color:var(--hink)}
+.wtop .loc{font-size:.9em;font-weight:600;opacity:.85}
+.tnow{font-size:clamp(96px,18vh,200px);margin:.06em 0 0 -.03em;letter-spacing:-.02em}
+.tnow sup{font-size:.45em;vertical-align:.95em;font-weight:700}
+.wdesc{font:italic 400 clamp(26px,3.6vh,40px)/1 'Instrument Serif',serif;margin-top:6px}
+.wbot{position:relative;z-index:1;margin-top:auto;padding:0 18px 16px;display:flex;flex-direction:column;gap:10px;height:56%}
+.meta{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:.88em;color:#aab3c2}.meta b{color:#fff;font-weight:600}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;flex:none}
+.day{text-align:center;font-size:.82em;color:#aab3c2;padding:4px 0;border-radius:10px;transition:background .2s}.day:hover{background:rgba(255,255,255,.06)}
+.day svg{width:30px;height:30px;display:block;margin:2px auto}.day b{display:block;font-size:1.9em;color:#fff}.day .pr{color:#7cc0ff;white-space:nowrap;min-height:1.2em}
+.sky{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;flex:none;border-top:1px solid rgba(255,255,255,.1);padding-top:10px}
+.aur{position:absolute;left:-10%;right:-10%;top:-120%;height:220%;opacity:var(--ao,0);pointer-events:none;filter:blur(22px);-webkit-mask-image:radial-gradient(55% 50% at 60% 55%,#000,transparent);mask-image:radial-gradient(55% 50% at 60% 55%,#000,transparent);background:linear-gradient(100deg,transparent 10%,#35f0a2 30%,transparent 45%,#5ad8ff 60%,transparent 75%,#b46bff 88%,transparent);background-size:200% 100%;animation:aur 14s linear infinite}
+@keyframes aur{to{background-position:-200% 0}}
+.moon{display:flex;align-items:center;gap:10px;position:relative}.moon svg{width:40px;height:40px}
+.kp{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:end}.kp .k{font-size:2.2em;color:#4cf0a5}
+.kb{display:flex;align-items:flex-end;gap:2px;height:34px}.kb i{flex:1;background:rgba(255,255,255,.16);border-radius:2px 2px 0 0;min-height:2px}.kb i.a{background:#4cf0a5}.kb i.f{background:repeating-linear-gradient(45deg,rgba(255,255,255,.2) 0 2px,transparent 2px 5px)}
+.tw{animation:tw 3.5s ease-in-out infinite}@keyframes tw{50%{opacity:.15}}
+.drift{animation:drift 70s linear infinite}@keyframes drift{to{transform:translateX(-600px)}}
+.flash{animation:fl 7s steps(1) infinite}@keyframes fl{0%,91%,94%,100%{opacity:0}92%,95%{opacity:.55}}
+</style>
+<section class="t wx" id="wx" data-sky="night" style="--i:0" aria-label="Vreme">
+  <svg class="scene" id="scene" viewBox="0 0 1000 1300" preserveAspectRatio="xMidYMin slice" aria-hidden="true"></svg>
+  <div class="wtop"><div class="loc">Rečica ob Savinji · 366 m</div><div class="tnow cn" id="tNow">–</div><div class="wdesc" id="dNow">nalagam nebo</div></div>
+  <div class="wbot">
+    <div class="meta" id="mNow"></div>
+    <div class="fill" id="hourly"><svg></svg></div>
+    <div class="days" id="days"></div>
+    <div class="sky"><div class="aur" id="aur"></div>
+      <div class="moon"><svg id="moonSvg" viewBox="0 0 100 100"></svg><div><b id="moonName"></b><div style="font-size:.82em;color:#aab3c2" id="moonPct"></div></div></div>
+      <div class="kp"><div><div class="k cn" id="kpNow">Kp –</div><div style="font-size:.78em;color:#aab3c2" id="kpTxt">polarni sij</div></div><div class="kb" id="kbar"></div></div></div>
+  </div>
+</section>
+
+<style>
+.lal{grid-area:lal;background:radial-gradient(120% 90% at 85% 10%,#5b2a92,#35185a 55%,#24103f);color:#fff}
+.lal .bg77{position:absolute;right:-.06em;bottom:-.16em;font-size:clamp(160px,30vh,330px);color:transparent;-webkit-text-stroke:1.5px rgba(253,185,39,.28);pointer-events:none;z-index:0}
+.lal .rec{font-size:2.2em;color:#fdb927}
+.stats{display:flex;gap:clamp(14px,2.2vw,30px);flex:none;position:relative;z-index:1;align-items:flex-end}
+.stats div{display:flex;flex-direction:column}.stats b{font-size:clamp(38px,6.4vh,74px);color:#fdb927}.stats span{font-size:.8em;opacity:.8;margin-top:4px}
+.ll{font-size:.85em;opacity:.85;flex:none;position:relative;z-index:1}
+.gm{display:grid;grid-template-columns:1.9em minmax(0,1fr) auto;gap:10px;align-items:center;font-size:.9em;padding:4px 0;border-top:1px solid rgba(255,255,255,.12);position:relative;z-index:1}
+.gm i{font:800 .78em Archivo,sans-serif;font-style:normal;width:1.9em;height:1.9em;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.16)}
+.gm i.W{background:#fdb927;color:#24103f}.gm i.U{background:none;border:1px solid rgba(255,255,255,.45);font-size:.64em}
+.gm span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gm b{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+</style>
+<section class="t lal" style="--i:1" aria-label="Lakers">
+  <div class="bg77 cn" aria-hidden="true">77</div>
+  <div class="th"><h2 class="tt">Lakers</h2><span class="rec cn" id="rec"></span><span class="s" id="standing"></span><a class="lk" href="https://www.espn.com/nba/team/_/name/lal/los-angeles-lakers">ESPN</a></div>
+  <div class="stats" id="lukaK"><div><b class="cn">–</b><span>Luka, točke</span></div></div>
+  <div class="ll" id="lukaLast">Luka Dončić, povprečje sezone</div>
+  <div class="rows fill" id="games"></div>
+</section>
+
+<style>
+.cry{grid-area:cry}
+.hero2{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;flex:none}
+.hero2 .nm{color:var(--mute);font-size:.85em}.hero2 .ch{font-size:.9em;font-variant-numeric:tabular-nums;margin-left:auto}
+.hero2 .big{order:3;flex-basis:100%;font-size:clamp(40px,6.4vh,74px);margin-top:2px}
+.area{height:clamp(26px,4.2vh,46px);flex:none;margin-top:-4px}.area svg{width:100%;height:100%;display:block}
+.fg{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;flex:none;font-size:.85em;color:var(--mute)}
+.fg .m{height:4px;border-radius:3px;background:linear-gradient(90deg,#ff5a4e,#f0b23c 50%,#35d07f);position:relative}.fg .m i{position:absolute;top:-6px;width:3px;height:16px;border-radius:2px;background:#fff;box-shadow:0 0 0 3px var(--g)}
+.fg b{color:var(--ink)}
+</style>
+<section class="t open cry" style="--i:2" aria-label="Kripto">
+  <div class="th"><h2 class="tt">Kripto</h2><span class="s">EUR · 7 dni</span><a class="lk" href="https://www.coingecko.com/">CoinGecko</a></div>
+  <div class="hero2" id="btc"><span class="nm">Bitcoin</span><span class="ch"></span><span class="big cn">–</span></div>
+  <div class="area" id="btcArea"></div>
+  <div class="rows fill" id="coins"></div>
+  <div class="fg" id="fg"></div>
+</section>
+
+<style>
+.ai{grid-area:ai;padding-left:14px;border-left:1px solid var(--hair);border-radius:0}
+.news{display:grid;align-content:start}
+.nw{display:grid;grid-template-columns:1.9em minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--hair);transition:transform .25s var(--ease)}
+.nw:hover{transform:translateX(4px)}.nw:hover b{color:#ff8a6a}
+.nw .n{font-size:2em;color:#ff6b4a;text-align:right}
+.nw b{font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.28;transition:color .2s}
+.nw small{color:var(--mute);font-size:.8em;display:block;margin-top:2px}
+.nw.lead{grid-template-columns:minmax(0,1fr);padding:4px 0 12px;border-top:0}
+.nw.lead .n{display:none}.nw.lead b{font:400 clamp(24px,3.4vh,36px)/1.08 'Instrument Serif',serif;-webkit-line-clamp:3}
+.nw.lead .kick{font-size:.8em;color:#ff6b4a;font-weight:600;margin-bottom:6px;display:block}
+.pp{flex:none;border-top:1px solid var(--hair);padding-top:8px}.pp h3{font:italic 400 1.3em/1 'Instrument Serif',serif;margin:0 0 4px}
+.pp a{display:grid;grid-template-columns:3.4em minmax(0,1fr);gap:8px;padding:3px 0;font-size:.9em}.pp a span:first-child{color:#ff6b4a;font-weight:600;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.pp a span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pp a:hover span:last-child{color:#ff8a6a}
+</style>
+<section class="t open ai" style="--i:3" aria-label="AI novice">
+  <div class="th"><h2 class="tt">AI in tech</h2><span class="s">Hacker News, 48 ur</span><a class="lk" href="https://news.ycombinator.com/">HN</a></div>
+  <div class="news fill" id="hn"><p class="err">Nalagam…</p></div>
+  <div class="pp"><h3>Članki dneva</h3><div id="papers"></div></div>
+</section>
+
+<style>
+.eq{grid-area:eq;background:radial-gradient(90% 120% at 30% 50%,#231a16,#120e0d 70%);color:#f2ece8;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:0;padding:0}
+.qmap{position:relative;min-height:0}.qmap>svg{position:absolute;inset:0;width:100%;height:100%}
+.eqh{position:absolute;left:18px;top:14px;z-index:2;pointer-events:none}
+.eqh .num{display:flex;align-items:flex-end;gap:10px;margin-top:6px}.eqh #qn{font-size:clamp(54px,9vh,104px);color:#ff6a2b}.eqh .num b{font-weight:700}.eqh .num span{font-size:.85em;opacity:.8;padding-bottom:.4em;line-height:1.25}
+.eqh .lk2{pointer-events:auto;font-size:.82em;opacity:.6;border-bottom:1px solid currentColor}
+.side{display:flex;flex-direction:column;gap:8px;min-height:0;overflow:hidden;padding:14px 16px 12px 14px;border-left:1px solid rgba(255,255,255,.07)}
+.side h3{font:italic 400 1.25em/1 'Instrument Serif',serif;margin:0;flex:none}
+.q{display:grid;grid-template-columns:2.4em minmax(0,1fr) auto;gap:8px;align-items:center;font-size:.86em;padding:2px 0}
+.q .m{font:800 1.15em Archivo,sans-serif;font-stretch:62%;border-radius:5px;text-align:center;color:#160f0c;padding:1px 0}.q span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.q .w{opacity:.55;white-space:nowrap;font-size:.9em}
+.q:hover span:nth-child(2){color:#ffb48a}
+.hot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;flex:none}.hot div{font-size:.8em;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:baseline;gap:6px}
+.hot b{font-size:2.1em;color:#ff6a2b}
+.vl{font-size:.82em;display:flex;flex-wrap:wrap;gap:2px 10px;max-height:2.9em;overflow:hidden;flex:none}.vl span{white-space:nowrap}.vl i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;box-shadow:0 0 8px currentColor}
+</style>
+<section class="t eq" style="--i:4" aria-label="Potresi in vulkani">
+  <div class="qmap" id="qmap"><svg></svg>
+    <div class="eqh"><h2 class="tt">Zemlja ta teden</h2><div class="num"><b class="cn" id="qn">–</b><span id="qhead">potresov M4,5+<br>v zadnjih 7 dneh</span></div></div></div>
+  <div class="side">
+    <h3>Okoli doma <span class="mute" style="font:500 .62em Inter,sans-serif">250 km, 30 dni</span></h3><div class="rows fill" id="near"><p class="err">Nalagam…</p></div>
+    <h3>Pod vulkani <span class="mute" style="font:500 .62em Inter,sans-serif">potresi, 7 dni</span></h3><div class="hot" id="hot"></div>
+    <div class="vl" id="volc"></div>
+    <a class="lk2" style="font-size:.78em;opacity:.55;flex:none" href="https://earthquake.usgs.gov/earthquakes/map/">USGS · EMSC · Smithsonian</a>
+  </div>
+</section>
+
+<style>
+.gob{grid-area:gob;background:linear-gradient(#2a2117,#1d170f);color:#f3ead9}
+.gob .forest{position:absolute;left:0;right:0;bottom:0;height:58%;z-index:0}
+.gob .forest svg{width:100%;height:100%;display:block}
+.gtop{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:start;position:relative;z-index:1;flex:none}
+.gs{font-size:clamp(60px,10vh,112px);color:#f0c27a}.gl{font:italic 400 1.6em/1 'Instrument Serif',serif;color:#f0c27a;margin-top:2px}
+.gf{display:grid;gap:4px;font-size:.8em;padding-top:4px}.gf .r2{display:grid;grid-template-columns:6.2em minmax(0,1fr) 4.2em;gap:8px;align-items:center}.gf .r2 span:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar2{height:3px;border-radius:3px;background:rgba(255,255,255,.14)}.bar2 i{display:block;height:100%;border-radius:3px;background:#f0c27a}
+.finds{position:relative;z-index:1;margin-top:auto;display:flex;gap:8px;align-items:center;font-size:.78em;flex:none;background:rgba(20,14,8,.55);backdrop-filter:blur(6px);border-radius:999px;padding:4px 12px 4px 4px;align-self:flex-start;max-width:100%}
+.finds .th2{display:flex}.finds img{width:26px;height:26px;border-radius:50%;object-fit:cover;border:2px solid #2a2117;margin-left:-8px;background:#4a3f2c}.finds img:first-child{margin-left:0}
+.finds span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mush{transform-box:fill-box;transform-origin:50% 100%;animation:grow 1.4s var(--ease) both}@keyframes grow{from{transform:scale(.1,0)}}
+</style>
+<section class="t gob" style="--i:5" aria-label="Gobe">
+  <div class="forest" id="forest"></div>
+  <div class="th"><h2 class="tt">Gobe</h2><span class="s">gobarske razmere</span><a class="lk" href="https://meteorec.si/gobarska-napoved/">meteorec</a></div>
+  <div class="gtop"><div><div class="gs cn" id="gscore">–</div><div class="gl" id="glabel"></div></div><div class="gf" id="gfac"></div></div>
+  <a class="finds" id="finds" href="https://www.inaturalist.org/observations?iconic_taxa=Fungi&lat=46.33&lng=14.92&radius=60"><span>Najdbe v okolici se nalagajo…</span></a>
+</section>
+
+<style>
+.ch{grid-area:ch;background:#050607;color:#eef1f3;padding:0}
+.vbox{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#050607}
+.vbox iframe{width:100%;height:100%;border:0}.vbox img{max-width:100%;max-height:100%;display:block}
+.ch .ov{position:relative;z-index:2;display:flex;flex-direction:column;height:100%;pointer-events:none;padding:12px 14px}
+.ch .ov>*{pointer-events:auto}
+.ch .top{display:flex;align-items:baseline;gap:10px;flex:none;background:linear-gradient(rgba(5,6,7,.85),rgba(5,6,7,0));margin:-12px -14px 0;padding:12px 14px 18px}
+.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin-bottom:8px}
+.tabs button{flex:none;font:600 .78em Inter,sans-serif;height:28px;padding:0 10px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(10,12,14,.5);color:#eef1f3;cursor:pointer;backdrop-filter:blur(6px);transition:background .2s}
+.tabs button:hover{background:rgba(255,255,255,.14)}.tabs button[aria-selected=true]{background:#eef1f3;color:#0b0d10;border-color:#eef1f3}
+.ch .bot{margin-top:auto;background:linear-gradient(rgba(5,6,7,0),rgba(5,6,7,.9));margin:auto -14px -12px;padding:20px 14px 10px;font-size:.82em}
+.ch .bot .vt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ch .bot .qs{display:flex;gap:12px;margin-top:4px;opacity:.75}.ch .bot .qs a{border-bottom:1px solid currentColor;white-space:nowrap}.ch .bot .qs a.sn{color:#bfe3ff}
+.ch.playing .ov .top,.ch.playing .ov .bot{opacity:.0}.ch.playing:hover .ov .top,.ch.playing:hover .ov .bot{opacity:1}
+</style>
+<section class="t ch" id="chT" style="--i:6" aria-label="Chaserji">
+  <div class="vbox" id="vbox"></div>
+  <div class="ov"><div class="top"><h2 class="tt">Chaserji</h2><span class="s" style="opacity:.65;font-size:.85em">tornado in sneg</span></div>
+    <div class="bot"><div class="tabs" id="tabs" role="tablist"></div><div class="vt" id="vt"></div><div class="qs" id="srch"></div></div></div>
+</section>
+
+<section class="t open stk" style="grid-area:stk;--i:7" aria-label="Delnice">
+  <div class="th"><h2 class="tt">Delnice</h2><span class="s">AI in tech · 1 mesec</span><a class="lk" href="https://finance.yahoo.com/">Yahoo</a></div>
+  <div class="hero2" id="ndx"><span class="nm">Nasdaq 100</span><span class="ch"></span><span class="big cn">–</span></div>
+  <div class="rows fill" id="stocks"><p class="err">Nalagam…</p></div>
+</section>
+
+<style>
+.tcg{grid-area:tcg;background:radial-gradient(120% 100% at 80% 0%,#145566,#0b2f39 60%,#08222a);color:#eaf6f8}
+.tv{display:flex;align-items:flex-end;gap:12px;flex:none}.tv b{font-size:clamp(40px,6.5vh,72px);color:#9ff0ff;flex:none}.tv span{font-size:.82em;padding-bottom:.3em;line-height:1.3}
+.fan{flex:1;min-height:0;container-type:size;display:flex;justify-content:center;align-items:center;padding:4px 0 6px}
+.cd{position:relative;height:min(90cqh,47cqw);aspect-ratio:63/88;flex:none;margin-inline:-3.4cqw;transform:rotate(var(--r)) translateY(var(--y));transition:transform .45s var(--ease),z-index 0s;perspective:600px}
+.cd:hover,.cd:focus-visible{transform:rotate(0) translateY(-6%) scale(1.06);z-index:5}
+.cd .im{position:absolute;inset:0;border-radius:6%;overflow:hidden;background:#0b2f39;box-shadow:0 10px 24px rgba(0,0,0,.45);transform:rotateX(var(--rx,0)) rotateY(var(--ry,0));transition:transform .15s}
+.cd img{width:100%;height:100%;object-fit:cover;display:block}
+.cd .im::after{content:"";position:absolute;inset:0;mix-blend-mode:color-dodge;opacity:0;transition:opacity .3s;background:radial-gradient(circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.6),transparent 42%),linear-gradient(115deg,transparent 25%,rgba(255,60,200,.35),rgba(60,230,255,.35),rgba(255,240,80,.35),transparent 75%)}
+.cd:hover .im::after{opacity:1}
+.cd .pc{position:absolute;left:50%;bottom:-.5em;transform:translateX(-50%);background:#eaf6f8;color:#08222a;border-radius:999px;padding:1px 7px;font:700 .72em Inter,sans-serif;white-space:nowrap;box-shadow:0 4px 10px rgba(0,0,0,.35);z-index:2;font-variant-numeric:tabular-nums}
+.cd .pc i{font-style:normal;font-weight:600;margin-left:4px}
+.fan .pc{}@container (max-height:120px){.cd .pc{display:none}}
+.set{font-size:.8em;opacity:.8;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+</style>
+<section class="t tcg" style="--i:8" aria-label="Pokémon karte">
+  <div class="th"><h2 class="tt">Pokémon</h2><span class="s">Cardmarket trend</span><a class="lk" href="https://www.cardmarket.com/en/Pokemon">Cardmarket</a></div>
+  <div class="tv"><b class="cn" id="tcgTotal">–</b><span id="tcgChg"></span></div>
+  <div class="fan" id="cards"></div>
+  <div class="set" id="newset"></div>
+</section>
+
+</main>
+
+<script>
+{
+// ================= NASTAVITVE =================
+const CONFIG = {
+  lat: 46.3258, lon: 14.9211,
+  proxy: '', // npr. 'https://dash-proxy.<ime>.workers.dev/' (glej worker.js)
+  channels: [
+    {n: 'Reed Timmer', id: 'UCV6hWxB0-u_IX7e-h4fEBAw', h: 'reedtimmerwx'},
+    {n: 'Pecos Hank', id: 'UCAQpSHsgUcNt6uCOjpgD8kw', h: 'pecoshank'},
+    {n: 'Ryan Hall', id: 'UCJHAT3Uvv-g3I8H3GhHWV7w', h: 'ryanhallyall'}
+  ],
+  searches: [{t: 'tornado', q: 'tornado intercept'}, {t: 'snow chase', q: 'snow chase blizzard', s: 1}, {t: 'thundersnow', q: 'thundersnow', s: 1}],
+  coins: ['bitcoin', 'ethereum', 'solana', 'ripple', 'cardano', 'dogecoin'], // prvi je velik
+  index: {n: 'Nasdaq 100', y: '^NDX'},
+  stocks: [
+    {n: 'Nvidia', y: 'NVDA', tv: 'NASDAQ:NVDA'}, {n: 'Microsoft', y: 'MSFT', tv: 'NASDAQ:MSFT'}, {n: 'Alphabet', y: 'GOOGL', tv: 'NASDAQ:GOOGL'},
+    {n: 'Meta', y: 'META', tv: 'NASDAQ:META'}, {n: 'AMD', y: 'AMD', tv: 'NASDAQ:AMD'}, {n: 'TSMC', y: 'TSM', tv: 'NYSE:TSM'}, {n: 'ASML', y: 'ASML', tv: 'NASDAQ:ASML'}
+  ],
+  // Primer seznama, zamenjaj s svojimi kartami (id s pokemontcg.io, q = število kosov)
+  cards: [{id: 'base1-4', q: 1}, {id: 'swsh7-215', q: 1}, {id: 'sv3pt5-199', q: 1}, {id: 'sv8pt5-161', q: 1}]
+};
+const LAL = '13', LUKA = '3945274', TZ = 'Europe/Ljubljana';
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ================= POMOČNIKI =================
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const fmt = (d, o) => new Intl.DateTimeFormat('sl-SI', {timeZone: TZ, ...o}).format(new Date(d));
+const ago = t => { const m = Math.max(0, Math.round((Date.now() - new Date(t)) / 60000)); return m < 60 ? `${m} min` : m < 1440 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} d`; };
+const n1 = v => (Math.round(v * 10) / 10).toLocaleString('sl-SI');
+const money = (v, cur = 'EUR', dig) => new Intl.NumberFormat('sl-SI', {style: 'currency', currency: cur, maximumFractionDigits: dig ?? (v < 1 ? 4 : v < 100 ? 2 : 0)}).format(v);
+const num = (v, dig = 0) => new Intl.NumberFormat('sl-SI', {maximumFractionDigits: dig, minimumFractionDigits: dig}).format(v);
+const pct = v => v == null || isNaN(v) ? '' : `<span class="${v >= 0 ? 'up' : 'dn'}">${v >= 0 ? '+' : '−'}${n1(Math.abs(v))} %</span>`;
+const todayStr = () => new Intl.DateTimeFormat('sv-SE', {timeZone: TZ}).format(new Date());
+function countUp(el, to, f, dur = 1100) {
+  if (!el || to == null || isNaN(to)) return; const from = +(el.dataset.v || 0); el.dataset.v = to;
+  if (RM || from === to) { el.innerHTML = f(to); return; }
+  const t0 = performance.now(); const step = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 4); el.innerHTML = f(from + (to - from) * e); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step);
+}
+const pts = (a, W, H, pad = 2) => { const lo = Math.min(...a), hi = Math.max(...a); return a.map((v, i) => [i / (a.length - 1) * W, H - pad - (v - lo) / ((hi - lo) || 1) * (H - pad * 2)]); };
+const spark = (a, col) => { a = (a || []).filter(v => v != null); if (a.length < 2) return ''; const p = pts(a, 100, 20);
+  return `<svg viewBox="0 0 100 20" preserveAspectRatio="none"><path d="${p.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' ')}" fill="none" stroke="${col}" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`; };
+let gid = 0;
+const area = (a, col) => { a = (a || []).filter(v => v != null); if (a.length < 2) return ''; const p = pts(a, 300, 60, 4), id = 'ag' + (++gid), d = p.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' '), last = p[p.length - 1];
+  return `<svg viewBox="0 0 300 60" preserveAspectRatio="none"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".35"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs><path d="${d} L300 60 L0 60Z" fill="url(#${id})"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2" vector-effect="non-scaling-stroke"/><circle cx="${last[0] - 2}" cy="${last[1]}" r="3" fill="${col}"/></svg>`; };
+const viaProxy = u => CONFIG.proxy + '?url=' + encodeURIComponent(u);
+async function get(url, type = 'json', proxyOnly = false) {
+  const go = async u => { const r = await fetch(u); if (r.status === 204) return null; if (!r.ok) throw new Error(r.status); return type === 'json' ? r.json() : r.text(); };
+  if (proxyOnly) { if (!CONFIG.proxy) throw new Error('no proxy'); return go(viaProxy(url)); }
+  try { return await go(url); } catch (e) { if (CONFIG.proxy) return go(viaProxy(url)); throw e; }
+}
+const fail = (el, src, href) => { $(el).innerHTML = `<p class="err">${esc(src)} se ni odzval. <a style="border-bottom:1px solid" href="${href}">Odpri vir</a></p>`; };
+
+// ================= VREME =================
+const WMO = {0: 'Jasno', 1: 'Pretežno jasno', 2: 'Delno oblačno', 3: 'Oblačno', 45: 'Megla', 48: 'Megla z ivjem', 51: 'Rahlo rosenje', 53: 'Rosenje', 55: 'Močno rosenje', 56: 'Ledeno rosenje', 57: 'Ledeno rosenje', 61: 'Rahel dež', 63: 'Dež', 65: 'Močan dež', 66: 'Ledeni dež', 67: 'Ledeni dež', 71: 'Rahlo sneženje', 73: 'Sneženje', 75: 'Močno sneženje', 77: 'Zrnat sneg', 80: 'Plohe', 81: 'Plohe', 82: 'Močne plohe', 85: 'Snežne plohe', 86: 'Močne snežne plohe', 95: 'Nevihta', 96: 'Nevihta s točo', 99: 'Močna nevihta s točo'};
+const kind = c => c >= 95 ? 'storm' : (c >= 71 && c <= 77) || c === 85 || c === 86 ? 'snow' : c >= 51 ? 'rain' : c >= 45 ? 'fog' : c === 3 ? 'cloud' : c === 2 ? 'part' : 'sun';
+function icon(c) {
+  const k = kind(c), sun = '<circle cx="20" cy="18" r="8" fill="#ffc24a"/>';
+  const cl = (y = 0, f = '#c3ccd8') => `<path d="M12 ${30 + y}h22a7 7 0 0 0 0-14 10 10 0 0 0-19-2 7 7 0 0 0-3 16z" fill="${f}"/>`;
+  const drops = (col, sh) => [14, 22, 30].map(x => sh ? `<circle cx="${x}" cy="40" r="2.2" fill="${col}"/>` : `<path d="M${x} 36l-2 6" stroke="${col}" stroke-width="2.4" stroke-linecap="round"/>`).join('');
+  const m = {sun, part: sun + cl(4, '#dfe5ec'), cloud: cl(0), fog: cl(-4) + '<path d="M8 36h32M12 42h26" stroke="#c3ccd8" stroke-width="3" stroke-linecap="round"/>', rain: cl(-4, '#9eabba') + drops('#7cc0ff'), snow: cl(-4, '#c3ccd8') + drops('#ffffff', 1), storm: cl(-4, '#7c8794') + '<path d="M24 30l-5 9h5l-3 8 8-11h-5l3-6z" fill="#ffd23a"/>'};
+  return `<svg viewBox="0 0 48 48" aria-hidden="true">${m[k]}</svg>`;
+}
+const SKY = {day: ['#4f9ee0', '#a9d3f2', '#e6f2fa'], grey: ['#7d8b98', '#b4bec8', '#dde2e7'], storm: ['#1f262d', '#3c4650', '#6c757d'], night: ['#040a1c', '#0e1b3d', '#2b3a66']};
+function scene(c, day) {
+  const k = kind(c), sky = !day ? 'night' : k === 'storm' || (k === 'rain' && c >= 63) ? 'storm' : ['cloud', 'fog', 'rain', 'snow'].includes(k) ? 'grey' : 'day', S = SKY[sky];
+  $('wx').dataset.sky = sky;
+  const anim = (a) => RM ? '' : a;
+  let orb = '';
+  if (day && ['sun', 'part'].includes(k)) orb = '<circle cx="760" cy="220" r="170" fill="#fff4cf" opacity=".22"/><circle cx="760" cy="220" r="74" fill="#fff6d8"/>';
+  if (!day) orb = Array.from({length: 70}, (_, i) => `<circle class="tw" style="animation-delay:${(i * 0.37) % 3.5}s" cx="${(i * 197) % 1000}" cy="${(i * 89) % 520 + 10}" r="${i % 4 ? 1.6 : 2.8}" fill="#fff" opacity=".8"/>`).join('') + '<circle cx="780" cy="190" r="46" fill="#eef1ff"/><circle cx="799" cy="176" r="44" fill="' + S[0] + '"/>';
+  const clouds = ['part', 'cloud', 'rain', 'snow', 'fog', 'storm'].includes(k) ? `<g filter="url(#blur)" opacity="${k === 'part' ? .55 : .8}"><g class="drift">${[0, 1].map(o => Array.from({length: 6}, (_, i) => `<ellipse cx="${o * 600 + i * 190 + 40}" cy="${150 + (i % 3) * 70}" rx="${150 + (i % 2) * 70}" ry="${44 + (i % 3) * 12}" fill="${sky === 'storm' ? '#55606b' : sky === 'night' ? '#26324f' : '#f4f6f8'}"/>`).join('')).join('')}</g></g>` : '';
+  const precip = k === 'rain' || k === 'storm' ? `<rect width="1000" height="1300" fill="url(#rain)" opacity=".6"/>` : k === 'snow' ? '<rect width="1000" height="1300" fill="url(#snowA)"/><rect width="1000" height="1300" fill="url(#snowB)" opacity=".7"/>' : '';
+  const fog = k === 'fog' ? '<rect y="520" width="1000" height="260" fill="#fff" opacity=".35" filter="url(#blur)"/>' : '';
+  const flash = k === 'storm' && !RM ? '<rect class="flash" width="1000" height="1300" fill="#e8f0ff"/>' : '';
+  $('scene').innerHTML = `<defs>
+    <linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${S[0]}"/><stop offset=".45" stop-color="${S[1]}"/><stop offset=".62" stop-color="${S[2]}"/></linearGradient>
+    <filter id="blur" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="26"/></filter>
+    <pattern id="rain" width="70" height="90" patternUnits="userSpaceOnUse"><path d="M10 0l-6 22M45 40l-6 22M30 70l-4 14M62 10l-5 18" stroke="#dfe8f5" stroke-width="2" stroke-linecap="round" opacity=".7"/>${anim('<animateTransform attributeName="patternTransform" type="translate" from="0 0" to="0 90" dur=".45s" repeatCount="indefinite"/>')}</pattern>
+    <pattern id="snowA" width="120" height="120" patternUnits="userSpaceOnUse"><circle cx="20" cy="30" r="3" fill="#fff"/><circle cx="80" cy="90" r="2.4" fill="#fff"/><circle cx="100" cy="20" r="2" fill="#fff"/>${anim('<animateTransform attributeName="patternTransform" type="translate" from="0 0" to="0 120" dur="5s" repeatCount="indefinite"/>')}</pattern>
+    <pattern id="snowB" width="200" height="200" patternUnits="userSpaceOnUse"><circle cx="40" cy="60" r="5" fill="#fff"/><circle cx="150" cy="150" r="4" fill="#fff"/>${anim('<animateTransform attributeName="patternTransform" type="translate" from="0 0" to="0 200" dur="4s" repeatCount="indefinite"/>')}</pattern>
+  </defs>
+  <rect width="1000" height="1300" fill="url(#sk)"/>${orb}${clouds}
+  <path d="M0 640 L90 560 L170 590 L260 470 L340 530 L430 430 L500 500 L580 450 L650 520 L740 470 L830 540 L920 500 L1000 545 V1300 H0Z" fill="${S[0]}" opacity=".45"/>
+  <path d="M0 700 L120 630 L230 660 L330 600 L450 650 L560 610 L680 670 L800 620 L910 660 L1000 630 V1300 H0Z" fill="#0b1422" opacity=".5"/>
+  ${precip}${fog}
+  <path d="M0 760 C180 720 340 750 500 730 S820 705 1000 745 V1300 H0Z" fill="#070c14" opacity=".8"/>
+  <path d="M0 800 C240 780 480 810 700 788 S900 790 1000 800 V1300 H0Z" fill="#05080e"/>${flash}`;
+}
+let W = null;
+async function weather() {
+  const u = `https://api.open-meteo.com/v1/forecast?latitude=${CONFIG.lat}&longitude=${CONFIG.lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_gusts_10m,pressure_msl,is_day&hourly=temperature_2m,precipitation_probability,soil_moisture_1_to_3cm&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,sunrise,sunset&timezone=${TZ}&past_days=14&forecast_days=7`;
+  try { W = await get(u); } catch (e) { $('dNow').textContent = 'vreme ni dosegljivo'; return; }
+  const c = W.current, d = W.daily, t0 = Math.max(d.time.indexOf(todayStr()), 0);
+  countUp($('tNow'), c.temperature_2m, v => Math.round(v) + '<sup>°</sup>');
+  $('dNow').textContent = (WMO[c.weather_code] || '').toLowerCase();
+  const hm = t => fmt(t, {hour: '2-digit', minute: '2-digit'});
+  $('mNow').innerHTML = [['občutek', Math.round(c.apparent_temperature) + '°'], ['veter', Math.round(c.wind_speed_10m) + ' km/h'], ['sunki', Math.round(c.wind_gusts_10m) + ' km/h'], ['vlaga', c.relative_humidity_2m + ' %'], ['tlak', Math.round(c.pressure_msl) + ' hPa'], ['sonce', hm(d.sunrise[t0]) + '–' + hm(d.sunset[t0])]].map(([a, b]) => `<span>${a} <b>${b}</b></span>`).join('');
+  scene(c.weather_code, c.is_day === 1);
+  $('days').innerHTML = d.time.slice(t0, t0 + 7).map((t, j) => { const i = t0 + j; return `<div class="day">${j ? fmt(t + 'T12:00', {weekday: 'short'}) : 'danes'}${icon(d.weather_code[i])}<b class="cn">${Math.round(d.temperature_2m_max[i])}°</b>${Math.round(d.temperature_2m_min[i])}°<div class="pr">${d.precipitation_sum[i] >= 0.1 ? n1(d.precipitation_sum[i]) + ' mm' : ''}</div></div>`; }).join('');
+  drawHourly(); mushrooms();
+}
+function drawHourly() {
+  const box = $('hourly'), s = box.querySelector('svg'); if (!W) return;
+  const Wd = box.clientWidth, H = box.clientHeight; if (Wd < 80 || H < 40) return;
+  const h = W.hourly; let i0 = h.time.findIndex(t => new Date(t + ':00').getTime() >= Date.now() - 3600e3); if (i0 < 0) i0 = 0;
+  const T = h.temperature_2m.slice(i0, i0 + 25), P = h.precipitation_probability.slice(i0, i0 + 25), tm = h.time.slice(i0, i0 + 25);
+  const pl = 4, pr = 4, pt = 18, pb = 16, cw = Wd - pl - pr, ch = H - pt - pb;
+  const lo = Math.min(...T) - 1, hi = Math.max(...T) + 1, x = i => pl + i * cw / (T.length - 1), y = v => pt + ch - (v - lo) / (hi - lo) * ch;
+  const bars = P.map((p, i) => p > 4 ? `<rect x="${x(i) - 2}" y="${pt + ch - p / 100 * ch * .7}" width="4" height="${p / 100 * ch * .7}" fill="#7cc0ff" opacity=".45" rx="2"/>` : '').join('');
+  const line = T.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join(' ');
+  const ticks = tm.map((t, i) => i % 6 ? '' : `<text x="${Math.max(x(i), 12)}" y="${H - 2}" text-anchor="middle" font-size="11" fill="#aab3c2">${t.slice(11, 13)}h</text>`).join('');
+  const mx = T.indexOf(Math.max(...T)), mn = T.indexOf(Math.min(...T));
+  const lab = (i, up) => `<circle cx="${x(i)}" cy="${y(T[i])}" r="3.5" fill="${up ? '#ffb15a' : '#7cc0ff'}"/><text x="${Math.min(Math.max(x(i), 14), Wd - 14)}" y="${up ? Math.max(y(T[i]) - 7, 12) : Math.min(y(T[i]) + 16, H - 16)}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${Math.round(T[i])}°</text>`;
+  s.innerHTML = `<defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb15a" stop-opacity=".3"/><stop offset="1" stop-color="#ffb15a" stop-opacity="0"/></linearGradient></defs>` + bars + `<path d="${line} L${x(T.length - 1)} ${pt + ch} L${pl} ${pt + ch}Z" fill="url(#hg)"/><path d="${line}" fill="none" stroke="#ffb15a" stroke-width="2.5" stroke-linejoin="round"/>` + lab(mx, 1) + (Math.abs(mx - mn) > 3 ? lab(mn, 0) : '') + ticks;
+}
+const roH = new ResizeObserver(drawHourly); roH.observe($('hourly'));
+
+// ================= GOBE =================
+function forestSVG(score) {
+  const n = Math.max(1, Math.min(6, Math.round(score / 17) + 1)), sc = .95 + score / 110;
+  const xs = [330, 255, 395, 205, 290, 365], types = ['bol', 'ama', 'bol', 'can', 'ama', 'bol'];
+  const leaves = Array.from({length: 22}, (_, i) => `<ellipse cx="${(i * 53) % 420}" cy="${150 + (i * 7) % 26}" rx="${9 + i % 4}" ry="4" fill="${['#8a4b1f', '#b0662a', '#6b3b18', '#c98a3c'][i % 4]}" transform="rotate(${(i * 47) % 180} ${(i * 53) % 420} ${150 + (i * 7) % 26})" opacity=".85"/>`).join('');
+  const mush = (x, t, i) => { const s = sc * (0.8 + (i % 3) * .15), d = RM ? '' : `style="animation-delay:${.3 + i * .18}s"`;
+    if (t === 'bol') return `<g class="mush" ${d} transform="translate(${x} 156) scale(${s})"><path d="M-9 0 C-11 -20 -8 -34 -6 -40 L6 -40 C8 -34 11 -20 9 0Z" fill="#e9dcc0"/><path d="M-9 -30 C-9 -12 9 -12 9 -30" fill="#d8c8a6" opacity=".5"/><path d="M-30 -38 C-28 -66 28 -66 30 -38 C20 -33 -20 -33 -30 -38Z" fill="#7a4626"/><path d="M-22 -54 C-12 -62 6 -62 16 -57" stroke="#a7683f" stroke-width="4" fill="none" stroke-linecap="round" opacity=".7"/></g>`;
+    if (t === 'ama') return `<g class="mush" ${d} transform="translate(${x} 156) scale(${s})"><path d="M-5 0 L-4 -44 L4 -44 L5 0Z" fill="#f3eee2"/><path d="M-9 -30 L9 -30 L7 -26 L-7 -26Z" fill="#e8e0cc"/><path d="M-27 -42 C-24 -70 24 -70 27 -42 C15 -38 -15 -38 -27 -42Z" fill="#d23b2b"/>${[[-12, -54], [4, -60], [14, -50], [-2, -48], [-18, -46]].map(([a, b]) => `<circle cx="${a}" cy="${b}" r="2.6" fill="#fff4e6"/>`).join('')}</g>`;
+    return `<g class="mush" ${d} transform="translate(${x} 156) scale(${s})"><path d="M-4 0 C-5 -14 -3 -24 -14 -34 C-6 -40 6 -40 14 -34 C3 -24 5 -14 4 0Z" fill="#f0a93a"/><path d="M-14 -34 C-6 -38 6 -38 14 -34" stroke="#d4891f" stroke-width="2" fill="none"/></g>`; };
+  return `<svg viewBox="0 0 440 180" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="moss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4f5b2a"/><stop offset="1" stop-color="#1d170f"/></linearGradient></defs>
+    <path d="M0 150 C80 136 160 146 230 140 S380 134 440 146 V180 H0Z" fill="url(#moss)"/>${leaves}${xs.slice(0, n).map((x, i) => mush(x, types[i], i)).join('')}
+    <path d="M0 170 C120 160 300 168 440 162 V180 H0Z" fill="#1d170f" opacity=".7"/></svg>`;
+}
+function mushrooms() {
+  const d = W.daily, h = W.hourly, ti = Math.max(d.time.indexOf(todayStr()), 14);
+  const rain14 = d.precipitation_sum.slice(ti - 14, ti).reduce((a, b) => a + (b || 0), 0);
+  const tAvg = d.time.slice(ti - 7, ti).reduce((a, _, j) => a + (d.temperature_2m_max[ti - 7 + j] + d.temperature_2m_min[ti - 7 + j]) / 2, 0) / 7;
+  const frost = Math.min(...d.temperature_2m_min.slice(ti - 3, ti + 1));
+  let hi = h.time.findIndex(t => new Date(t + ':00').getTime() >= Date.now() - 3600e3); if (hi < 0) hi = h.time.length - 1;
+  const soil = h.soil_moisture_1_to_3cm[hi];
+  const sRain = Math.min(rain14 / 45, 1) * 40, sTemp = tAvg < 3 || tAvg > 26 ? 0 : tAvg < 9 ? (tAvg - 3) / 6 * 30 : tAvg <= 18 ? 30 : (26 - tAvg) / 8 * 30;
+  const sSoil = soil == null ? 15 : soil < 0.12 ? 0 : soil < 0.25 ? (soil - 0.12) / 0.13 * 30 : soil <= 0.42 ? 30 : 20;
+  const score = Math.round((sRain + sTemp + sSoil) * (frost < -2 ? 0.45 : frost < 0 ? 0.75 : 1));
+  countUp($('gscore'), score, v => Math.round(v));
+  $('glabel').textContent = score >= 75 ? 'odlično' : score >= 55 ? 'dobro' : score >= 35 ? 'zmerno' : score >= 15 ? 'slabo' : 'skoraj nič';
+  $('gfac').innerHTML = [['dež 14 dni', sRain / 40, n1(rain14) + ' mm'], ['temp. 7 dni', sTemp / 30, n1(tAvg) + ' °C'], ['vlaga tal', sSoil / 30, soil == null ? '–' : Math.round(soil * 100) + ' %'], ['najnižja', frost < 0 ? 0.06 : 1, n1(frost) + ' °C']]
+    .map(([a, v, t]) => `<div class="r2"><span>${a}</span><div class="bar2"><i style="width:${Math.max(4, Math.round(v * 100))}%"></i></div><span>${t}</span></div>`).join('');
+  $('forest').innerHTML = forestSVG(score);
+}
+async function inat() {
+  try {
+    const r = await get(`https://api.inaturalist.org/v1/observations?iconic_taxa=Fungi&lat=${CONFIG.lat}&lng=${CONFIG.lon}&radius=60&order_by=observed_on&order=desc&per_page=4&photos=true&locale=sl`);
+    const l = r.results || []; if (!l.length) { $('finds').innerHTML = '<span>V okolici ni novih najdb</span>'; return; }
+    const t = l[0].taxon || {};
+    $('finds').innerHTML = `<span class="th2">${l.map(o => `<img alt="" src="${esc(o.photos?.[0]?.url || '')}">`).join('')}</span><span>Zadnja najdba: <b>${esc(t.preferred_common_name || t.name || 'gliva')}</b>, ${esc(l[0].observed_on ? fmt(l[0].observed_on + 'T12:00', {day: 'numeric', month: 'numeric'}) : '')}</span>`;
+  } catch (e) { $('finds').innerHTML = '<span>iNaturalist se ni odzval</span>'; }
+}
+
+// ================= LAKERS =================
+const score = c => c?.score?.displayValue ?? c?.score ?? '';
+async function lakers() {
+  const base = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba';
+  try {
+    const [team, sch] = await Promise.all([get(`${base}/teams/${LAL}`), get(`${base}/teams/${LAL}/schedule`)]);
+    const t = team.team || {};
+    $('rec').textContent = (t.record?.items?.[0]?.summary || '').replace('-', '–');
+    $('standing').textContent = (t.standingSummary || '').replace(/(\d+)(st|nd|rd|th) in Western Conference/, '$1. na Zahodu').replace(/(\d+)(st|nd|rd|th) in Pacific Division/, '$1. v diviziji');
+    const ev = sch.events || [], done = ev.filter(e => e.competitions?.[0]?.status?.type?.completed), next = ev.filter(e => !e.competitions?.[0]?.status?.type?.completed);
+    const row = (e, fin) => { const c = e.competitions[0], me = c.competitors.find(x => x.id === LAL || x.team?.id === LAL), op = c.competitors.find(x => x !== me), home = me?.homeAway === 'home', res = fin ? (me?.winner ? 'W' : 'L') : 'U';
+      return `<div class="gm"><i class="${res}">${fin ? (res === 'W' ? 'Z' : 'P') : esc(fmt(e.date, {weekday: 'short'}))}</i><span>${home ? 'vs' : '@'} ${esc(op?.team?.shortDisplayName || op?.team?.displayName || '')}</span><b>${fin ? `${esc(score(me))} : ${esc(score(op))}` : esc(fmt(e.date, {day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit'}))}</b></div>`; };
+    $('games').innerHTML = next.slice(0, 2).reverse().map(e => row(e, 0)).join('') + done.slice(-4).reverse().map(e => row(e, 1)).join('');
+    const last = done[done.length - 1]; if (last) lukaLast(last.id, last.date);
+  } catch (e) { fail('games', 'ESPN', 'https://www.espn.com/nba/team/_/name/lal/los-angeles-lakers'); }
+}
+async function luka() {
+  try {
+    const r = await get(`https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/${LUKA}/overview`);
+    const st = r.statistics || {}, lab = st.labels || [], sp = (st.splits || []).find(s => /regular|season/i.test(s.displayName || '')) || st.splits?.[0];
+    if (!sp) throw 0;
+    $('lukaK').innerHTML = [['PTS', 'točke'], ['REB', 'skoki'], ['AST', 'podaje']].map(([k, s]) => `<div><b class="cn" data-t="${esc(sp.stats[lab.indexOf(k)])}">0</b><span>${s}</span></div>`).join('');
+    $('lukaK').querySelectorAll('b').forEach(b => countUp(b, parseFloat(String(b.dataset.t).replace(',', '.')), v => num(v, 1)));
+  } catch (e) { $('lukaLast').innerHTML = '<a style="border-bottom:1px solid" href="https://www.espn.com/nba/player/_/id/3945274/luka-doncic">Lukova statistika na ESPN</a>'; }
+}
+async function lukaLast(id, date) {
+  try {
+    const r = await get(`https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=${encodeURIComponent(id)}`);
+    for (const tm of r.boxscore?.players || []) for (const g of tm.statistics || []) { const a = (g.athletes || []).find(x => x.athlete?.id === LUKA); if (!a) continue;
+      const L = g.labels || g.names || [], v = k => a.stats?.[L.indexOf(k)] ?? '–';
+      $('lukaLast').innerHTML = `Luka Dončić na tekmo · zadnja ${esc(fmt(date, {day: 'numeric', month: 'numeric'}))}: <b>${esc(v('PTS'))}</b> t, <b>${esc(v('REB'))}</b> sk, <b>${esc(v('AST'))}</b> p`; return; }
+    $('lukaLast').textContent = 'Luka Dončić na tekmo · v zadnji tekmi ni igral';
+  } catch (e) {}
+}
+
+// ================= KRIPTO =================
+const FG = {'Extreme Fear': 'skrajni strah', 'Fear': 'strah', 'Neutral': 'nevtralno', 'Greed': 'pohlep', 'Extreme Greed': 'skrajni pohlep'};
+function hero(id, name, price, cur, ch, series, chLabel) {
+  const h = $(id); h.querySelector('.nm').textContent = name;
+  countUp(h.querySelector('.big'), price, v => money(v, cur, price < 100 ? 2 : 0));
+  h.querySelector('.ch').innerHTML = pct(ch) + ` <span class="mute">${chLabel}</span>`;
+}
+async function crypto() {
+  try {
+    const r = await get(`https://api.coingecko.com/api/v3/coins/markets?vs_currency=eur&ids=${CONFIG.coins.join(',')}&sparkline=true&price_change_percentage=24h,7d`);
+    const by = Object.fromEntries(r.map(c => [c.id, c])), list = CONFIG.coins.map(id => by[id]).filter(Boolean), b = list[0];
+    if (b) { hero('btc', b.name, b.current_price, 'EUR', b.price_change_percentage_24h_in_currency, null, '24 h'); const ch7 = b.price_change_percentage_7d_in_currency; $('btcArea').innerHTML = area(b.sparkline_in_7d?.price, ch7 >= 0 ? '#35d07f' : '#ff5a4e'); }
+    $('coins').innerHTML = list.slice(1).map(c => { const ch7 = c.price_change_percentage_7d_in_currency;
+      return `<a class="r" href="https://www.coingecko.com/en/coins/${esc(c.id)}"><b>${esc(c.symbol.toUpperCase())}</b><span class="p">${money(c.current_price)}</span>${spark(c.sparkline_in_7d?.price, ch7 >= 0 ? '#35d07f' : '#ff5a4e')}<span class="c">${pct(c.price_change_percentage_24h_in_currency)}</span></a>`; }).join('');
+  } catch (e) {
+    try {
+      const syms = {bitcoin: 'BTCUSDT', ethereum: 'ETHUSDT', solana: 'SOLUSDT', ripple: 'XRPUSDT', cardano: 'ADAUSDT', dogecoin: 'DOGEUSDT'};
+      const r = await get('https://api.binance.com/api/v3/ticker/24hr?symbols=' + encodeURIComponent(JSON.stringify(CONFIG.coins.map(c => syms[c]).filter(Boolean))));
+      if (r[0]) hero('btc', r[0].symbol.replace('USDT', ''), +r[0].lastPrice, 'USD', +r[0].priceChangePercent, null, '24 h');
+      $('coins').innerHTML = r.slice(1).map(t => `<div class="r"><b>${esc(t.symbol.replace('USDT', ''))}</b><span class="p">${money(+t.lastPrice, 'USD')}</span><span></span><span class="c">${pct(+t.priceChangePercent)}</span></div>`).join('');
+    } catch (e2) { fail('coins', 'CoinGecko', 'https://www.coingecko.com/'); }
+  }
+  try { const f = (await get('https://api.alternative.me/fng/?limit=1')).data[0], v = +f.value;
+    $('fg').innerHTML = `<span>strah / pohlep <b>${v}</b> · ${esc(FG[f.value_classification] || f.value_classification)}</span><div class="m"><i style="left:${v}%"></i></div>`; } catch (e) { $('fg').textContent = ''; }
+}
+
+// ================= DELNICE =================
+const yq = s => get(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(s)}?range=1mo&interval=1d`, 'json', true).then(r => r.chart.result[0]);
+async function stocks() {
+  if (CONFIG.proxy) {
+    try {
+      const [ix, ...res] = await Promise.all([yq(CONFIG.index.y).catch(() => null), ...CONFIG.stocks.map(s => yq(s.y).then(r => ({s, r})).catch(() => null))]);
+      if (ix) { const cl = ix.indicators.quote[0].close.filter(v => v != null), p = ix.meta.regularMarketPrice;
+        const h = $('ndx'); h.querySelector('.nm').textContent = CONFIG.index.n; countUp(h.querySelector('.big'), p, v => num(v));
+        h.querySelector('.ch').innerHTML = pct((p / (ix.meta.chartPreviousClose ?? cl[0]) - 1) * 100) + ' <span class="mute">1 mesec</span>'; }
+      const ok = res.filter(Boolean); if (!ok.length) throw 0;
+      $('stocks').innerHTML = ok.map(({s, r}) => { const m = r.meta, cl = r.indicators.quote[0].close.filter(v => v != null), p = m.regularMarketPrice, m1 = (p / (m.chartPreviousClose ?? cl[0]) - 1) * 100, d1 = cl.length > 1 ? (p / cl[cl.length - 2] - 1) * 100 : null;
+        return `<a class="r" href="https://finance.yahoo.com/quote/${encodeURIComponent(s.y)}"><b>${esc(s.y)}</b><span class="p">${money(p, m.currency || 'USD')}</span>${spark(cl, m1 >= 0 ? '#35d07f' : '#ff5a4e')}<span class="c">${pct(d1)}</span></a>`; }).join('');
+      return;
+    } catch (e) {}
+  }
+  $('ndx').style.display = 'none';
+  const box = $('stocks'); box.innerHTML = '';
+  const wrap = document.createElement('div'); wrap.className = 'tradingview-widget-container'; wrap.style.height = '100%';
+  wrap.innerHTML = '<div class="tradingview-widget-container__widget" style="height:100%"></div>';
+  const sc = document.createElement('script'); sc.src = 'https://s3.tradingview.com/external-embedding/embed-widget-market-quotes.js'; sc.async = true;
+  sc.textContent = JSON.stringify({width: '100%', height: '100%', symbolsGroups: [{name: 'AI tech', symbols: CONFIG.stocks.map(s => ({name: s.tv, displayName: s.n}))}], showSymbolLogo: true, isTransparent: true, colorTheme: 'dark', locale: 'en'});
+  wrap.appendChild(sc); box.appendChild(wrap);
+}
+
+// ================= AI =================
+const AIRX = /\b(AI|A\.I\.|LLMs?|GPT[\w.-]*|ChatGPT|OpenAI|Anthropic|Claude|Gemini|DeepMind|Llama|Mistral|Nvidia|GPUs?|agents?|agentic|transformers?|neural|machine learning|deep learning|diffusion|Copilot|Grok|xAI|DeepSeek|Qwen|inference|models?|robot\w*|chips?|TSMC|semiconductor\w*)\b/i;
+async function hn() {
+  try {
+    const since = Math.floor(Date.now() / 1000) - 48 * 3600;
+    const r = await get(`https://hn.algolia.com/api/v1/search?tags=story&numericFilters=created_at_i>${since},points>60&hitsPerPage=200`);
+    const hits = (r.hits || []).filter(h => AIRX.test(h.title || '')).sort((a, b) => b.points - a.points).slice(0, 10);
+    $('hn').innerHTML = hits.map((h, i) => { let dom = ''; try { dom = new URL(h.url).hostname.replace('www.', ''); } catch (e) {}
+      const href = esc(h.url || 'https://news.ycombinator.com/item?id=' + h.objectID), meta = `${esc(dom || 'news.ycombinator.com')} · ${h.points} točk · ${h.num_comments || 0} komentarjev · ${esc(ago(h.created_at))}`;
+      return i === 0 ? `<a class="nw lead" href="${href}"><span><span class="kick">Najbolj odmevno ta hip</span><b>${esc(h.title)}</b><small>${meta}</small></span></a>` : `<a class="nw" href="${href}"><span class="n cn">${i + 1}</span><span><b>${esc(h.title)}</b><small>${meta}</small></span></a>`; }).join('') || '<p class="err">V 48 urah ni odmevnih AI zgodb.</p>';
+  } catch (e) { fail('hn', 'Hacker News', 'https://news.ycombinator.com/'); }
+}
+async function papers() {
+  try {
+    const r = await get('https://huggingface.co/api/daily_papers?limit=30');
+    $('papers').innerHTML = (r || []).sort((a, b) => (b.paper?.upvotes || 0) - (a.paper?.upvotes || 0)).slice(0, 3).map(p => `<a href="https://huggingface.co/papers/${esc(p.paper?.id)}"><span>▲ ${p.paper?.upvotes || 0}</span><span>${esc(p.title || p.paper?.title)}</span></a>`).join('');
+  } catch (e) { $('papers').innerHTML = '<a href="https://huggingface.co/papers"><span></span><span>Hugging Face papers</span></a>'; }
+}
+
+// ================= CHASERJI =================
+let feeds = {};
+function chasers() {
+  const yt = q => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q) + '&sp=CAI%253D';
+  $('srch').innerHTML = 'najnovejše: ' + CONFIG.searches.map(s => `<a class="${s.s ? 'sn' : ''}" href="${yt(s.q)}">${esc(s.t)}</a>`).join('');
+  const tabs = [...CONFIG.channels.map((c, i) => ({l: c.n.split(' ')[0], i})), {l: 'SPC', i: 'spc'}, {l: 'Poročila', i: 'rep'}];
+  $('tabs').innerHTML = tabs.map((t, j) => `<button type="button" role="tab" aria-selected="${j ? 'false' : 'true'}" data-i="${t.i}">${esc(t.l)}</button>`).join('');
+  $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; [...$('tabs').children].forEach(x => x.setAttribute('aria-selected', x === b)); showTab(b.dataset.i); });
+  showTab('0');
+  if (CONFIG.proxy) CONFIG.channels.forEach((c, i) => get('https://www.youtube.com/feeds/videos.xml?channel_id=' + c.id, 'text', true).then(x => {
+    const doc = new DOMParser().parseFromString(x, 'text/xml'), en = doc.getElementsByTagName('entry')[0]; if (!en) return;
+    feeds[i] = {id: en.getElementsByTagName('yt:videoId')[0]?.textContent, t: en.getElementsByTagName('title')[0]?.textContent, d: en.getElementsByTagName('published')[0]?.textContent};
+    if ($('tabs').querySelector('[aria-selected=true]')?.dataset.i === String(i)) showTab(String(i));
+  }).catch(() => {}));
+}
+function showTab(i) {
+  const vb = $('vbox'), vt = $('vt');
+  if (i === 'spc' || i === 'rep') { vb.innerHTML = `<img alt="${i === 'spc' ? 'SPC napoved neviht za danes' : 'SPC poročila o neurjih danes'}" src="https://www.spc.noaa.gov/${i === 'spc' ? 'products/outlook/day1otlk.gif' : 'climo/reports/today.gif'}">`;
+    vt.innerHTML = i === 'spc' ? 'SPC: napoved neviht v ZDA za danes · <a style="border-bottom:1px solid" href="https://www.estofex.org/">ESTOFEX za Evropo</a>' : 'SPC poročila: rdeče tornado, modro veter, zeleno toča'; return; }
+  const c = CONFIG.channels[+i], f = feeds[i];
+  vb.innerHTML = `<iframe loading="lazy" title="${esc(c.n)}" src="https://www.youtube-nocookie.com/embed/${f?.id ? encodeURIComponent(f.id) : 'videoseries?list=UU' + esc(c.id.slice(2))}" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+  vt.innerHTML = f ? `<b>${esc(c.n)}</b> · ${esc(f.t)} · pred ${esc(ago(f.d))}` : `<b>${esc(c.n)}</b> · zadnji videi · <a style="border-bottom:1px solid" href="https://www.youtube.com/@${esc(c.h)}/videos">kanal</a>`;
+}
+
+// ================= ZEMLJA =================
+const mcol = m => m >= 6 ? '#ff3b1f' : m >= 5 ? '#ff6a2b' : m >= 4 ? '#ff9a4d' : m >= 3 ? '#ffc285' : '#efe2d6';
+let QW = [];
+async function quakes() {
+  try {
+    QW = (await get('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_week.geojson')).features || [];
+    const top = [...QW].sort((a, b) => b.properties.mag - a.properties.mag)[0];
+    countUp($('qn'), QW.length, v => Math.round(v));
+    $('qhead').innerHTML = `potresov M4,5+ v 7 dneh` + (top ? `<br>največji <b>M${n1(top.properties.mag)}</b> · ${esc(top.properties.place)}` : '');
+    drawMap();
+  } catch (e) { $('qhead').textContent = 'USGS ni dosegljiv'; }
+}
+function drawMap() {
+  const box = $('qmap'), s = box.querySelector('svg'), Wd = box.clientWidth, H = box.clientHeight; if (Wd < 80 || H < 40) return;
+  const C = 150, sc = Math.min(Wd / 360, (H - 20) / 150), ox = (Wd - 360 * sc) / 2, oy = Math.max(H - 150 * sc - 6, (H - 150 * sc) / 2 + 20); // Tihi ocean v sredini
+  const X = lon => ox + ((((lon - C) % 360) + 540) % 360) * sc, Y = lat => oy + (75 - lat) * sc;
+  let g = ''; for (let lo = 0; lo < 360; lo += 30) g += `<line x1="${ox + lo * sc}" x2="${ox + lo * sc}" y1="${Y(75)}" y2="${Y(-75)}" stroke="#fff" opacity=".045"/>`;
+  for (let la = -60; la <= 60; la += 30) g += `<line y1="${Y(la)}" y2="${Y(la)}" x1="${ox}" x2="${ox + 360 * sc}" stroke="#fff" opacity="${la ? .045 : .12}"/>`;
+  const day = Date.now() - 864e5, srt = [...QW].sort((a, b) => a.properties.mag - b.properties.mag), big = srt[srt.length - 1];
+  const R = m => Math.max(1.8, (m - 4) * sc * 2.4);
+  const glow = srt.map(f => { const [lo, la] = f.geometry.coordinates; return `<circle cx="${X(lo).toFixed(1)}" cy="${Y(la).toFixed(1)}" r="${(R(f.properties.mag) * 2.2).toFixed(1)}" fill="${mcol(f.properties.mag)}"/>`; }).join('');
+  const dots = srt.map(f => { const [lo, la, dp] = f.geometry.coordinates, m = f.properties.mag, r = R(m), cx = X(lo).toFixed(1), cy = Y(la).toFixed(1), c = dp < 70 ? '#ffc08a' : dp < 300 ? '#ff6a2b' : '#c23a1c';
+    const pulse = f.properties.time > day && !RM ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${c}" stroke-width="1.2"><animate attributeName="r" from="${r}" to="${r + 16}" dur="2.6s" repeatCount="indefinite"/><animate attributeName="opacity" from=".9" to="0" dur="2.6s" repeatCount="indefinite"/></circle>` : '';
+    return `<a href="${esc(f.properties.url)}"><circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="${c}"><title>M${m} ${esc(f.properties.place)}</title></circle></a>${pulse}`; }).join('');
+  let lbl = ''; if (big) { const [lo, la] = big.geometry.coordinates, bx = X(lo), by = Y(la), right = bx < Wd - 90;
+    lbl = `<circle cx="${bx}" cy="${by}" r="${R(big.properties.mag) + 6}" fill="none" stroke="#fff" stroke-width="1" opacity=".7"/><line x1="${bx + (right ? 1 : -1) * (R(big.properties.mag) + 6)}" y1="${by}" x2="${bx + (right ? 30 : -30)}" y2="${by}" stroke="#fff" opacity=".5"/><text x="${right ? bx + 34 : bx - 34}" y="${by + 4}" text-anchor="${right ? 'start' : 'end'}" font-size="12" font-weight="700" fill="#fff">M${n1(big.properties.mag)}</text>`; }
+  const hx = X(CONFIG.lon), hy = Y(CONFIG.lat);
+  s.innerHTML = `<defs><filter id="qg" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${Math.max(3, sc * 2)}"/></filter></defs>` + g + `<g filter="url(#qg)" opacity=".55">${glow}</g>` + dots + lbl +
+    `<circle cx="${hx}" cy="${hy}" r="4" fill="#fff"/><circle cx="${hx}" cy="${hy}" r="9" fill="none" stroke="#fff" opacity=".5"/><text x="${hx + 13}" y="${hy + 4}" font-size="11" fill="#fff" opacity=".85">doma</text>`;
+}
+const roQ = new ResizeObserver(drawMap); roQ.observe($('qmap'));
+const emsc = p => 'https://www.seismicportal.eu/fdsnws/event/1/query?format=json&orderby=time&' + new URLSearchParams(p);
+const since = d => new Date(Date.now() - d * 864e5).toISOString().slice(0, 19);
+async function nearQ() {
+  try {
+    const f = (await get(emsc({lat: CONFIG.lat, lon: CONFIG.lon, maxradius: 2.25, minmag: 1.5, limit: 6, starttime: since(30)})))?.features || [];
+    $('near').innerHTML = f.map(x => { const p = x.properties; return `<a class="q" href="https://www.seismicportal.eu/eventdetails.html?unid=${encodeURIComponent(p.unid)}"><span class="m" style="background:${mcol(p.mag)}">${n1(p.mag)}</span><span>${esc((p.flynn_region || '').toLowerCase().replace(/^./, c => c.toUpperCase()))}</span><span class="w">${esc(ago(p.time))}</span></a>`; }).join('') || '<p class="err">30 dni nič nad M1,5. Mirno.</p>';
+  } catch (e) { fail('near', 'EMSC', 'https://www.seismicportal.eu/'); }
+}
+const HOT = [{n: 'Campi Flegrei', lat: 40.827, lon: 14.139, r: 0.08}, {n: 'Etna', lat: 37.75, lon: 14.99, r: 0.25}, {n: 'Reykjanes', lat: 63.9, lon: -22.3, r: 0.35}, {n: 'Santorini', lat: 36.45, lon: 25.5, r: 0.5}];
+async function hot() {
+  const res = await Promise.all(HOT.map(h => get(emsc({lat: h.lat, lon: h.lon, maxradius: h.r, limit: 500, starttime: since(7)})).then(r => r?.features || []).catch(() => null)));
+  $('hot').innerHTML = HOT.map((h, i) => { const f = res[i]; if (!f) return `<div><b class="cn">?</b>${esc(h.n)}</div>`; const mx = f.reduce((a, x) => Math.max(a, x.properties.mag || 0), 0);
+    return `<div title="${f.length} potresov, največji M${n1(mx)}"><b class="cn">${f.length}</b><span>${esc(h.n)}${f.length ? ` <span class="mute">M${n1(mx)}</span>` : ''}</span></div>`; }).join('');
+}
+async function volcanoes() {
+  const col = {RED: '#ff3b1f', ORANGE: '#ff8a1f', YELLOW: '#f6c21c', GREEN: '#5bbf6a'}, out = [];
+  try { const r = await get('https://volcanoes.usgs.gov/hans-public/api/volcano/getElevatedVolcanoes'), cc = v => String(v.color_code || v.colorCode || '').toUpperCase(), ord = ['RED', 'ORANGE', 'YELLOW', 'GREEN'];
+    (Array.isArray(r) ? r : []).sort((a, b) => ord.indexOf(cc(a)) - ord.indexOf(cc(b))).forEach(v => out.push(`<span style="color:${col[cc(v)] || '#999'}"><i style="background:currentColor"></i><span style="color:#f2ece8">${esc(v.volcano_name || v.vName || v.name)}</span></span>`)); } catch (e) {}
+  if (CONFIG.proxy) try { const x = await get('https://volcano.si.edu/news/WeeklyVolcanoRSS.xml', 'text', true), doc = new DOMParser().parseFromString(x, 'text/xml');
+    [...doc.getElementsByTagName('item')].forEach(it => { const t = it.getElementsByTagName('title')[0]?.textContent || ''; if (/new activity|unrest/i.test(t)) out.unshift(`<span style="color:#ff6a2b"><i style="background:currentColor"></i><span style="color:#f2ece8">${esc(t.split(' - ')[0])}</span></span>`); }); } catch (e) {}
+  $('volc').innerHTML = out.slice(0, 10).join('') || '<a href="https://volcano.si.edu/reports_weekly.cfm" style="border-bottom:1px solid">Smithsonian tedenski pregled vulkanov</a>';
+}
+
+// ================= NEBO =================
+async function kp() {
+  try {
+    const [a, f] = await Promise.all([get('https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json'), get('https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json').catch(() => [])]);
+    const rows = x => (Array.isArray(x) ? x : []).map(r => Array.isArray(r) ? {t: r[0], k: +r[1], o: r[2]} : {t: r.time_tag, k: +(r.Kp ?? r.kp), o: r.observed}).filter(r => !isNaN(r.k));
+    const obs = rows(a).slice(-16), fc = rows(f).filter(r => /predicted|estimated/i.test(r.o || '') && new Date(String(r.t).replace(' ', 'T') + 'Z') > Date.now()).slice(0, 8);
+    const now = obs[obs.length - 1]?.k ?? 0, mxF = fc.reduce((m, r) => Math.max(m, r.k), 0);
+    $('kpNow').textContent = 'Kp ' + n1(now);
+    $('kpTxt').textContent = now >= 7 ? 'sij je mogoč, poglej proti severu' : mxF >= 7 ? `napoved do Kp ${n1(mxF)}` : now >= 5 ? 'nevihta, za nas premalo' : 'polarni sij: mirno';
+    $('aur').style.setProperty('--ao', Math.min(.9, Math.max(0, (Math.max(now, mxF) - 3) / 5)).toFixed(2));
+    $('kbar').innerHTML = obs.map(r => `<i class="${r.k >= 5 ? 'a' : ''}" style="height:${Math.max(4, r.k / 9 * 100)}%"></i>`).join('') + fc.map(r => `<i class="f" style="height:${Math.max(4, r.k / 9 * 100)}%"></i>`).join('');
+  } catch (e) { $('kpTxt').textContent = 'NOAA ni dosegljiv'; }
+}
+function moon() {
+  const ph = (((Date.now() / 864e5 + 2440587.5 - 2451550.1) / 29.530588853) % 1 + 1) % 1, ill = (1 - Math.cos(2 * Math.PI * ph)) / 2;
+  const name = ph < .03 || ph > .97 ? 'Mlaj' : ph < .22 ? 'Rastoči srp' : ph < .28 ? 'Prvi krajec' : ph < .47 ? 'Rastoča luna' : ph < .53 ? 'Ščip' : ph < .72 ? 'Padajoča luna' : ph < .78 ? 'Zadnji krajec' : 'Padajoči srp';
+  const r = 44, k = Math.cos(2 * Math.PI * ph) * r, wax = ph < .5;
+  $('moonSvg').innerHTML = `<circle cx="50" cy="50" r="${r}" fill="#26304e"/><path d="M50 6 A${r} ${r} 0 0 ${wax ? 1 : 0} 50 94 A${Math.abs(k)} ${r} 0 0 ${(wax ? k > 0 : k < 0) ? 0 : 1} 50 6Z" fill="#eef1ff"/>`;
+  $('moonName').textContent = name; $('moonPct').textContent = `${Math.round(ill * 100)} % osvetljena`;
+}
+
+// ================= POKÉMON =================
+async function tcg() {
+  try {
+    const q = '(' + CONFIG.cards.map(c => 'id:' + c.id).join(' OR ') + ')';
+    const r = await get('https://api.pokemontcg.io/v2/cards?q=' + encodeURIComponent(q) + '&select=id,name,images,cardmarket');
+    const by = Object.fromEntries((r.data || []).map(c => [c.id, c])), list = CONFIG.cards.filter(w => by[w.id]), n = list.length;
+    let tot = 0, tot30 = 0;
+    $('cards').innerHTML = list.map((w, i) => { const c = by[w.id], p = c.cardmarket?.prices || {}, tr = p.trendPrice ?? p.averageSellPrice, a30 = p.avg30, off = i - (n - 1) / 2;
+      if (tr) { tot += tr * w.q; tot30 += (a30 || tr) * w.q; }
+      return `<a class="cd" style="--r:${(off * 6).toFixed(1)}deg;--y:${(Math.abs(off) * 5).toFixed(1)}%;z-index:${10 - Math.round(Math.abs(off) * 2)}" href="${esc(c.cardmarket?.url || 'https://www.cardmarket.com/en/Pokemon')}" title="${esc(c.name)}${w.q > 1 ? ' ×' + w.q : ''}"><span class="im"><img loading="lazy" alt="${esc(c.name)}" src="${esc(c.images?.small)}"></span><span class="pc">${tr ? money(tr) : '–'}${a30 && tr ? `<i class="${tr >= a30 ? 'up' : 'dn'}" style="color:${tr >= a30 ? '#0e8a4e' : '#c0332a'}">${tr >= a30 ? '▲' : '▼'}</i>` : ''}</span></a>`; }).join('') || '<p class="err">Kart ni najti, preveri id-je v CONFIG.cards.</p>';
+    countUp($('tcgTotal'), tot, v => money(v, 'EUR', 0));
+    $('tcgChg').innerHTML = tot && tot30 ? pct((tot / tot30 - 1) * 100) + ' <span style="opacity:.7">v 30 dneh · vrednost seznama</span>' : '';
+    $('cards').querySelectorAll('.cd').forEach(cd => { const im = cd.querySelector('.im');
+      cd.addEventListener('pointermove', e => { const b = cd.getBoundingClientRect(), x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height;
+        im.style.setProperty('--mx', x * 100 + '%'); im.style.setProperty('--my', y * 100 + '%'); if (!RM) { im.style.setProperty('--ry', ((x - .5) * 18).toFixed(1) + 'deg'); im.style.setProperty('--rx', ((.5 - y) * 18).toFixed(1) + 'deg'); } });
+      cd.addEventListener('pointerleave', () => { im.style.setProperty('--rx', '0deg'); im.style.setProperty('--ry', '0deg'); }); });
+  } catch (e) { fail('cards', 'pokemontcg.io', 'https://www.cardmarket.com/en/Pokemon'); }
+  try { const s = (await get('https://api.pokemontcg.io/v2/sets?orderBy=-releaseDate&pageSize=1')).data?.[0];
+    if (s) $('newset').innerHTML = `najnovejši set <b>${esc(s.name)}</b> · ${esc(fmt(String(s.releaseDate).replace(/\//g, '-') + 'T12:00', {day: 'numeric', month: 'numeric', year: 'numeric'}))} · ${esc(s.total)} kart`; } catch (e) {}
+}
+
+// ================= PRILEGANJE (brez drsenja) =================
+const FIT = ['games', 'coins', 'stocks', 'hn', 'near'];
+function fitAll() { FIT.forEach(id => { const el = $(id); if (!el) return; const kids = [...el.children]; kids.forEach(k => k.style.display = '');
+  const H = el.clientHeight; if (matchMedia('(max-width:1100px),(max-height:640px)').matches) return; kids.forEach(k => { if (k.offsetTop + k.offsetHeight > H + 1) k.style.display = 'none'; }); }); }
+const moFit = new MutationObserver(() => requestAnimationFrame(fitAll)); FIT.forEach(id => moFit.observe($(id), {childList: true}));
+const roFit = new ResizeObserver(() => requestAnimationFrame(fitAll)); roFit.observe(document.querySelector('.dash')); FIT.forEach(id => roFit.observe($(id)));
+document.fonts?.ready.then(() => { fitAll(); drawHourly(); drawMap(); });
+
+// ================= ZAGON =================
+const tick = () => { $('clock').textContent = fmt(Date.now(), {hour: '2-digit', minute: '2-digit'}); $('date').textContent = fmt(Date.now(), {weekday: 'long', day: 'numeric', month: 'long'}); };
+function all() {
+  [weather, inat, lakers, luka, crypto, stocks, hn, papers, quakes, nearQ, hot, volcanoes, kp, tcg].forEach(f => { try { f(); } catch (e) { console.warn(e); } });
+  moon(); $('upd').textContent = 'osveženo ' + fmt(Date.now(), {hour: '2-digit', minute: '2-digit'});
+}
+tick(); setInterval(tick, 15e3);
+chasers(); all(); setInterval(all, 6e5);
+$('refresh').addEventListener('click', e => { const b = e.currentTarget; b.classList.remove('spin'); void b.offsetWidth; b.classList.add('spin'); all(); });
+}
+</script>
+</body>
+</html>
