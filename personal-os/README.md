@@ -38,3 +38,12 @@ Opombe: aktivni zavihek je v URL (`?tab=…`), zato so povezave globoke. Namesto
 - **Open-Meteo**: Weather (Live, Forecast, Models, Ensemble) in Overview berejo prave modelske podatke (ECMWF IFS, GFS, ICON; ensemble ECMWF). Ob napaki (npr. dnevna omejitev) se prikažejo simulirani podatki z oznako. Postaja IREICA1, ARSO, radar, MTR, sneg in verifikacija ostanejo simulirani. Rezultati se predpomnijo 10 min.
 - **Supabase**: Data Center → Supabase → Configure. Zaženi `supabase/schema.sql`, vnesi URL in *anon* ključ ter se prijavi. Sinhronizirajo se naloge, projekti, ideje, avtomatizacije, odobritve, vsebinski koledar, TCG, seznami, navade, widgeti, aktivnost in obvestila. Varnost: RLS (vsak uporabnik samo svoje vrstice). Ključa `service_role` nikoli ne vnašaj. Geslo se ne shrani.
 - **Med moduli**: vremenski signali ustvarijo obvestila, predlog vsebine in zapis v Weather Alert avtomatizaciji; predlog vsebine → koledar + naloga; opozorilo/obvestilo → naloga; odobritev → avtomatizacija + aktivnost; dokončana naloga → aktivnost; napredek projekta se računa iz nalog.
+
+
+## Faza 3: dodatne povezave
+
+- **ARSO opozorila, radar in nowcast** prek `api.meteorec.si` (`lib/meteorec.ts`); povsod z navedbo vira (Vir: ARSO).
+- **Cene kart** iz pokemontcg.io in YGOPRODeck (`lib/tcg.ts`): iskanje pri dodajanju karte in gumb Refresh prices v Hobbies. Cene se osvežijo samo, če se ujemata ime in set.
+- **Kripto** prek CoinGecko (`lib/crypto.ts`), ob napaki simulirani podatki.
+- ECB tečajev ni: strežnik ne vrača CORS glav, zato jih brskalnik ne more prebrati.
+- Notranje meritve hiše so namenoma izpuščene.

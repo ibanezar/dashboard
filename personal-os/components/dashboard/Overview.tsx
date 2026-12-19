@@ -5,6 +5,7 @@ import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, CalendarClock, CloudSun,
 import { ago, projectProgress, useDays, useStore, WIDGETS, type WidgetId } from '@/lib/store';
 import { useLiveWeather } from '@/lib/openmeteo';
 import { useStation } from '@/lib/station';
+import { useArso, useNowcast } from '@/lib/meteorec';
 import { Badge, Btn, Check, Drawer, DemoBadge, EmptyState, Kpi, Panel, Progress, Skeleton, StatusBadge, Toggle, useFakeLoad, KV } from '@/components/ui';
 import { AreaC, BarC, Spark } from '@/components/charts';
 import { EVENTS } from '@/data/demo/notifications';
@@ -31,6 +32,9 @@ export function Overview() {
   const lw = useLiveWeather('Rečica ob Savinji');
   const live = lw.status === 'live' ? lw.data : null;
   const stn = useStation();
+  const arso = useArso(); const nc = useNowcast();
+  const arsoTop = arso.status === 'live' ? [...arso.data].sort((a, b) => ['green', 'yellow', 'orange', 'red'].indexOf(b.level) - ['green', 'yellow', 'orange', 'red'].indexOf(a.level)).find((a) => a.level !== 'green') : undefined;
+  const ncV = nc.status === 'live' ? nc.data.villages.find((v) => v.id === 'recica') : undefined;
   const S = stn.status === 'live' ? stn.data.now : null;
   const days = useDays();
   const loading = useFakeLoad(`${s.seed}-${s.range}`, 600);
@@ -69,7 +73,9 @@ export function Overview() {
         <div className="flex items-end justify-between"><div><div className="text-3xl font-semibold num tracking-tight">{st.temp.toFixed(1)}°</div><div className="text-xs text-mute">{S ? '' : `Feels ${st.feels.toFixed(1)}° · `}Humidity {st.hum}%</div></div>
           <div className="text-right text-xs text-mute space-y-0.5"><div className="flex items-center gap-1 justify-end"><Wind size={12} />{st.wind} km/h {st.windDir}</div><div>Gust {st.gust} km/h</div><div>{st.pressure} hPa</div></div></div>
         <AreaC data={hrs} x="h" series={[{ key: 'temp', name: 'Temp', color: '#35A7E8' }]} height={96} unit="°C" xInterval={5} />
-        {S ? <div className="flex items-center gap-1.5 text-xs text-success"><span className="w-1.5 h-1.5 rounded-full bg-success" />Live · station IREICA1{S.ageMin > 30 ? ` (data ${S.ageMin} min old)` : ''}</div> : live ? <div className="flex items-center gap-1.5 text-xs text-success"><span className="w-1.5 h-1.5 rounded-full bg-success" />Live · Open-Meteo model analysis (station unavailable)</div> : <div className="flex items-center gap-1.5 text-xs text-warning"><AlertTriangle size={12} />Yellow wind warning from 18:00 (simulated ARSO)</div>}
+        {S ? <div className="flex items-center gap-1.5 text-xs text-success"><span className="w-1.5 h-1.5 rounded-full bg-success" />Live · station IREICA1{S.ageMin > 30 ? ` (data ${S.ageMin} min old)` : ''}</div> : live ? <div className="flex items-center gap-1.5 text-xs text-success"><span className="w-1.5 h-1.5 rounded-full bg-success" />Live · Open-Meteo model analysis (station unavailable)</div> : <div className="flex items-center gap-1.5 text-xs text-dim">Simulated weather</div>}
+        {arsoTop ? <div className={`flex items-center gap-1.5 text-xs ${arsoTop.level === 'red' ? 'text-critical' : 'text-warning'}`}><AlertTriangle size={12} />ARSO {arsoTop.level}: {arsoTop.label} · {arsoTop.timeStr} <span className="text-dim">(Vir: ARSO)</span></div> : arso.status === 'live' ? <div className="text-xs text-dim">No active ARSO warnings (Vir: ARSO)</div> : null}
+        {ncV ? <div className="text-xs text-mute">{ncV.rainIn === null ? 'Nowcast: no rain in the next 45 min' : `Nowcast: rain in ~${ncV.rainIn} min`} <span className="text-dim">(radar, {nc.status === 'live' ? nc.data.ageMin : ''} min old)</span></div> : null}
       </div>
     ),
     business: () => (

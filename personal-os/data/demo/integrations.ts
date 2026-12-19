@@ -1,7 +1,7 @@
 export type IntStatus = 'Not connected' | 'Demo' | 'Connected';
 export interface Integration { id: string; name: string; desc: string; status: IntStatus; lastSync: string; categories: string[]; }
 export const INTEGRATIONS: Integration[] = [
-  { id: 'weather', name: 'Weather APIs', desc: 'Open-Meteo, ARSO, model grids and station feed.', status: 'Demo', lastSync: 'Simulated – 2 min ago', categories: ['Forecast', 'Observations', 'Warnings'] },
+  { id: 'weather', name: 'Weather APIs', desc: 'Open-Meteo models, station IREICA1, ARSO warnings, radar and nowcast (via api.meteorec.si).', status: 'Demo', lastSync: 'Simulated – 2 min ago', categories: ['Forecast', 'Observations', 'Warnings'] },
   { id: 'meta', name: 'Meta Ads', desc: 'Campaigns, ad sets, creatives and spend.', status: 'Not connected', lastSync: 'Never', categories: ['Campaigns', 'Creatives', 'Spend'] },
   { id: 'gads', name: 'Google Ads', desc: 'Search, PMax, assets and conversions.', status: 'Not connected', lastSync: 'Never', categories: ['Campaigns', 'Search terms', 'Conversions'] },
   { id: 'ga', name: 'Google Analytics', desc: 'Traffic, engagement and e-commerce events.', status: 'Not connected', lastSync: 'Never', categories: ['Traffic', 'Events', 'E-commerce'] },
@@ -9,6 +9,6 @@ export const INTEGRATIONS: Integration[] = [
   { id: 'supabase', name: 'Supabase', desc: 'Database, users and file storage (planned backend).', status: 'Not connected', lastSync: 'Never', categories: ['Database', 'Auth', 'Storage'] },
   { id: 'calendar', name: 'Calendar', desc: 'Personal and family calendars.', status: 'Demo', lastSync: 'Simulated – 10 min ago', categories: ['Events', 'Reminders'] },
   { id: 'email', name: 'Email', desc: 'Inbox summaries and action items.', status: 'Not connected', lastSync: 'Never', categories: ['Threads', 'Labels'] },
-  { id: 'tcg', name: 'TCG Market Data', desc: 'Card prices and sales history.', status: 'Demo', lastSync: 'Simulated – 6 h ago', categories: ['Prices', 'Sales'] },
+  { id: 'tcg', name: 'TCG Market Data', desc: 'Cardmarket prices via pokemontcg.io and YGOPRODeck; refresh in Hobbies → TCG.', status: 'Demo', lastSync: 'Simulated – 6 h ago', categories: ['Prices', 'Sales'] },
   { id: 'files', name: 'File Storage', desc: 'Photos, documents and backups.', status: 'Not connected', lastSync: 'Never', categories: ['Photos', 'Documents', 'Backups'] },
 ];

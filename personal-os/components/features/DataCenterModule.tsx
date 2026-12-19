@@ -16,19 +16,21 @@ export function DataCenterModule() {
   const sync = useSyncStatus();
   const statusOf = (i: Integration): IntStatus => {
     if (i.id === 'weather') return lw.status === 'live' ? 'Connected' : 'Demo';
+    if (i.id === 'tcg') return s.tcg.some((c) => c.live) ? 'Connected' : 'Demo';
     if (i.id === 'supabase') return sync.state === 'ok' || sync.state === 'syncing' ? 'Connected' : 'Not connected';
     return s.integrations[i.id];
   };
   const lastSync = (i: Integration) => {
     if (i.id === 'weather') return lw.status === 'live' ? new Date(lw.data.fetchedAt).toLocaleTimeString('en-GB') : lw.status === 'loading' ? 'Loading…' : 'Failed – showing simulated data';
+    if (i.id === 'tcg') { const t = Math.max(0, ...s.tcg.map((c) => c.priceAt ?? 0)); return t ? new Date(t).toLocaleTimeString('en-GB') : 'Not refreshed yet'; }
     if (i.id === 'supabase') return sync.at ? new Date(sync.at).toLocaleTimeString('en-GB') : 'Never';
     return statusOf(i) === 'Not connected' ? 'Never' : i.lastSync;
   };
-  const real = (i: Integration) => i.id === 'weather' || i.id === 'supabase';
+  const real = (i: Integration) => ['weather', 'supabase', 'tcg'].includes(i.id);
   const list = INTEGRATIONS.filter((i) => f === 'all' || statusOf(i) === f);
   return (
     <div>
-      <PageHeader title="Data Center" sub="Live today: Open-Meteo (weather) and Supabase (your data). Everything else is still simulated and never asks for credentials." actions={<DemoBadge label="2 LIVE · 8 SIMULATED / NOT CONNECTED" />} />
+      <PageHeader title="Data Center" sub="Live today: Open-Meteo, station IREICA1, ARSO warnings and radar, CoinGecko, card prices (Pokémon, Yu-Gi-Oh!) and Supabase (your data). Everything else is still simulated and never asks for credentials." actions={<DemoBadge label="LIVE + SIMULATED / NOT CONNECTED" />} />
       <div className="mb-4"><Segment value={f} onChange={setF} options={[{ id: 'all', label: 'All' }, { id: 'Connected', label: 'Connected' }, { id: 'Demo', label: 'Demo' }, { id: 'Not connected', label: 'Not connected' }]} /></div>
       <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
         {list.map((i) => (

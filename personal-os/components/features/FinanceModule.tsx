@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTab } from '@/hooks/useTab';
 import { AreaC, BarC, Donut, Spark, LineC } from '@/components/charts';
 import { Badge, Btn, DataTable, DemoBadge, Kpi, PageHeader, Panel, Progress, Segment, Tabs, Field, Modal } from '@/components/ui';
+import { useCoins } from '@/lib/crypto';
 import { cashflow, categories, crypto, holdings, portfolio, savingsGoals, transactions } from '@/data/demo/finance';
 import { fmtEur, fmtNum, sum, cn } from '@/lib/utils';
 import { useStore } from '@/lib/store';
@@ -78,12 +79,13 @@ function Invest() {
   );
 }
 function Crypto() {
+  const cg = useCoins(); const coins = cg.status === 'live' && cg.data ? cg.data : crypto;
   const [r, setR] = useState<'24h' | '7d'>('24h'); const [watch, setWatch] = useState<Record<string, boolean>>({ BTC: true, ETH: true, SOL: true, ADA: false });
   return (
     <div className="space-y-3">
-      <div className="flex justify-between items-center"><span className="text-xs text-dim">Prices are simulated, not live.</span><Segment value={r} onChange={setR} options={[{ id: '24h', label: '24h' }, { id: '7d', label: '7d' }]} /></div>
+      <div className="flex justify-between items-center">{cg.status === 'live' ? <Badge tone="success" dot>LIVE · CoinGecko (EUR)</Badge> : cg.status === 'loading' ? <Badge tone="accent">Loading…</Badge> : <span className="flex items-center gap-2"><DemoBadge label="SIMULATED – CoinGecko unavailable" /><Btn size="sm" variant="outline" onClick={cg.retry}>Retry</Btn></span>}<Segment value={r} onChange={setR} options={[{ id: '24h', label: '24h' }, { id: '7d', label: '7d' }]} /></div>
       <div className="grid md:grid-cols-2 xl:grid-cols-4 gap-3">
-        {crypto.map((c) => { const ch = r === '24h' ? c.chg24 : c.chg7; return <div key={c.sym} className={cn('panel p-3.5', !watch[c.sym] && 'opacity-60')}><div className="flex justify-between"><div><b>{c.sym}</b> <span className="text-xs text-dim">{c.name}</span></div><button className="text-xs text-dim hover:text-fg" onClick={() => setWatch((w) => ({ ...w, [c.sym]: !w[c.sym] }))}>{watch[c.sym] ? '★ Watching' : '☆ Watch'}</button></div><div className="text-xl font-semibold num mt-1">{c.price >= 100 ? fmtEur(c.price) : `€${c.price}`}</div><div className={cn('text-sm num', ch >= 0 ? 'text-success' : 'text-critical')}>{ch >= 0 ? '▲' : '▼'} {Math.abs(ch)}%</div><div className="h-10 mt-2"><Spark data={c.hist} color={ch >= 0 ? '#28B985' : '#E05252'} /></div></div>; })}
+        {coins.map((c) => { const ch = r === '24h' ? c.chg24 : c.chg7; return <div key={c.sym} className={cn('panel p-3.5', !watch[c.sym] && 'opacity-60')}><div className="flex justify-between"><div><b>{c.sym}</b> <span className="text-xs text-dim">{c.name}</span></div><button className="text-xs text-dim hover:text-fg" onClick={() => setWatch((w) => ({ ...w, [c.sym]: !w[c.sym] }))}>{watch[c.sym] ? '★ Watching' : '☆ Watch'}</button></div><div className="text-xl font-semibold num mt-1">{c.price >= 100 ? fmtEur(c.price) : `€${c.price}`}</div><div className={cn('text-sm num', ch >= 0 ? 'text-success' : 'text-critical')}>{ch >= 0 ? '▲' : '▼'} {Math.abs(ch)}%</div><div className="h-10 mt-2"><Spark data={c.hist} color={ch >= 0 ? '#28B985' : '#E05252'} /></div></div>; })}
       </div>
     </div>
   );

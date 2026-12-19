@@ -1,9 +1,10 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Droplets, Gauge, Snowflake, Sparkles, Thermometer, Wind, Sun } from 'lucide-react';
 import { useTab } from '@/hooks/useTab';
 import { useDays, useStore } from '@/lib/store';
 import { useStation, type StationData } from '@/lib/station';
+import { radarFrameUrl, radarXY, useArso, useNowcast, useRadar } from '@/lib/meteorec';
 import { useLiveWeather, wmo, type LiveWeather, type LiveModel } from '@/lib/openmeteo';
 import { AreaC, BarC, ComboC, EnsembleChart, LineC } from '@/components/charts';
 import { Badge, Btn, DataTable, DemoBadge, Kpi, PageHeader, Panel, Progress, Segment, Select, Skeleton, StatusBadge, Tabs, Toggle } from '@/components/ui';
@@ -30,17 +31,19 @@ export function WeatherModule() {
   const live = lw.status === 'live' ? lw.data : null;
   const stn = useStation(loc === 'Rečica ob Savinji');
   const station = stn.status === 'live' ? stn.data : null;
-  const simulatedTabs = ['radar', 'snow', 'climate', 'alerts', 'archive'];
+  const simulatedTabs = ['snow', 'climate', 'archive'];
+  const arso = useArso();
+  const nAlerts = arso.status === 'live' ? arso.data.length : 2;
   return (
     <div>
       <PageHeader title="Weather Intelligence" sub="Station, forecast models, ensembles and verification for the Savinja valley and Golte."
         actions={<>{simulatedTabs.includes(tab) ? <DemoBadge label="SIMULATED WEATHER DATA" /> : tab === 'live' && station ? <Badge tone={station.now.ageMin > 30 ? 'warning' : 'success'} dot>LIVE · station IREICA1 · {new Date(station.now.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}{station.now.ageMin > 30 ? ` (${station.now.ageMin} min old)` : ''}</Badge> : lw.status === 'live' ? <Badge tone="success" dot>LIVE · Open-Meteo · {new Date(lw.data.fetchedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</Badge> : lw.status === 'loading' ? <Badge tone="accent">Loading Open-Meteo…</Badge> : <><DemoBadge label="SIMULATED – Open-Meteo unavailable" /><Btn size="sm" variant="outline" onClick={lw.retry} title={lw.error}>Retry</Btn></>}<Select value={loc} onChange={(v) => setLoc(v as Loc)} options={LOCATIONS} label="Location" /></>} />
-      <Tabs value={tab} onChange={setTab} className="mb-4" tabs={[{ id: 'live', label: 'Live Station' }, { id: 'forecast', label: 'Local Forecast' }, { id: 'models', label: 'Model Center' }, { id: 'ensemble', label: 'Ensemble' }, { id: 'radar', label: 'Radar & Satellite' }, { id: 'snow', label: 'Snow Intelligence' }, { id: 'climate', label: 'Climate Data' }, { id: 'alerts', label: 'Weather Alerts', count: 2 }, { id: 'archive', label: 'Archive' }]} />
+      <Tabs value={tab} onChange={setTab} className="mb-4" tabs={[{ id: 'live', label: 'Live Station' }, { id: 'forecast', label: 'Local Forecast' }, { id: 'models', label: 'Model Center' }, { id: 'ensemble', label: 'Ensemble' }, { id: 'radar', label: 'Radar & Satellite' }, { id: 'snow', label: 'Snow Intelligence' }, { id: 'climate', label: 'Climate Data' }, { id: 'alerts', label: 'Weather Alerts', count: nAlerts }, { id: 'archive', label: 'Archive' }]} />
       {tab === 'live' && <Live loc={loc} live={live} station={station} stnErr={stn.status === 'error' ? stn.error : null} />}
       {tab === 'forecast' && <Forecast loc={loc} live={live} />}
       {tab === 'models' && <Models loc={loc} live={live} />}
       {tab === 'ensemble' && <Ensemble loc={loc} live={live} />}
-      {lw.status === 'error' && ['live', 'forecast', 'models', 'ensemble'].includes(tab) && <p className="mt-3 text-xs text-warning">Could not reach Open-Meteo ({lw.error}). Showing simulated values instead.</p>}
+      {tab !== 'radar' && tab !== 'alerts' && lw.status === 'error' && ['live', 'forecast', 'models', 'ensemble'].includes(tab) && <p className="mt-3 text-xs text-warning">Could not reach Open-Meteo ({lw.error}). Showing simulated values instead.</p>}
       {tab === 'radar' && <Radar />}
       {tab === 'snow' && <Snow />}
       {tab === 'climate' && <Climate />}
@@ -165,22 +168,37 @@ function Ensemble({ loc, live }: { loc: Loc; live: LiveWeather | null }) {
 }
 
 function Radar() {
-  const [t, setT] = useState(0); const [layer, setLayer] = useState<'radar' | 'sat'>('radar');
+  const rd = useRadar(); const nc = useNowcast();
+  const [i, setI] = useState<number | null>(null); const [play, setPlay] = useState(false);
+  const live = rd.status === 'live' ? rd.data : null;
+  const idx = live ? Math.min(i ?? live.frames.length - 1, live.frames.length - 1) : 0;
+  useEffect(() => { if (!play || !live) return; const t = setInterval(() => setI((x) => ((x ?? live.frames.length - 1) + 1) % live.frames.length), 600); return () => clearInterval(t); }, [play, live]);
+  const places: [string, number, number][] = [['Rečica', 46.3258, 14.9211], ['Golte', 46.36, 14.93], ['Ljubno', 46.35, 14.83], ['Mozirje', 46.34, 14.96], ['Celje', 46.23, 15.27], ['Ljubljana', 46.056, 14.505], ['Maribor', 46.554, 15.646]];
+  const v = nc.status === 'live' ? nc.data.villages.find((x) => x.id === 'recica') : null;
   return (
-    <Panel title="Radar & Satellite" sub="Placeholder imagery – no live feed is connected" demo actions={<Segment value={layer} onChange={setLayer} options={[{ id: 'radar', label: 'Radar' }, { id: 'sat', label: 'Satellite' }]} />}>
-      <div className="relative aspect-[16/8] min-h-[220px] rounded-md overflow-hidden border border-line bg-bg">
-        <svg viewBox="0 0 800 400" className="w-full h-full" role="img" aria-label="Placeholder radar map">
-          <defs><pattern id="g" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#263140" strokeWidth="1" /></pattern><radialGradient id="r1"><stop offset="0" stopColor="#E05252" stopOpacity=".7" /><stop offset=".5" stopColor="#E5A33B" stopOpacity=".45" /><stop offset="1" stopColor="#35A7E8" stopOpacity="0" /></radialGradient><radialGradient id="r2"><stop offset="0" stopColor="#28B985" stopOpacity=".6" /><stop offset="1" stopColor="#35A7E8" stopOpacity="0" /></radialGradient></defs>
-          <rect width="800" height="400" fill={layer === 'sat' ? '#10171f' : '#0B0F14'} /><rect width="800" height="400" fill="url(#g)" />
-          <path d="M120 250 L190 190 L300 205 L360 160 L470 175 L560 140 L650 190 L610 280 L480 320 L330 310 L200 330 Z" fill="none" stroke="#3a4a5e" strokeWidth="1.5" />
-          {layer === 'sat' && <><ellipse cx={260 + t * 5} cy="130" rx="200" ry="60" fill="#E8EDF3" opacity=".12" /><ellipse cx={520 + t * 4} cy="90" rx="160" ry="50" fill="#E8EDF3" opacity=".1" /></>}
-          {layer === 'radar' && <><ellipse cx={230 + t * 6} cy="170" rx="90" ry="50" fill="url(#r1)" /><ellipse cx={420 + t * 5} cy="230" rx="110" ry="40" fill="url(#r2)" /><ellipse cx={620 + t * 4} cy="150" rx="70" ry="35" fill="url(#r2)" /></>}
-          {[['Rečica', 420, 235], ['Golte', 395, 205], ['Ljubno', 378, 218], ['Mozirje', 440, 222]].map(([n, x, y]) => <g key={n as string}><circle cx={x as number} cy={y as number} r="3.5" fill="#35A7E8" /><text x={(x as number) + 7} y={(y as number) + 3} fontSize="11" fill="#98A5B5">{n}</text></g>)}
-        </svg>
-        <div className="absolute top-2 left-2"><Badge tone="warning">PLACEHOLDER · NOT LIVE</Badge></div>
-      </div>
-      <div className="flex items-center gap-3 mt-3"><span className="text-xs text-dim w-16">−60 min</span><input type="range" min={0} max={12} value={t} onChange={(e) => setT(+e.target.value)} className="flex-1 accent-[#35A7E8]" aria-label="Time step" /><span className="text-xs text-dim w-16 text-right">+60 min</span></div>
-    </Panel>
+    <div className="space-y-3">
+      <Panel title="Radar" sub={live ? `ARSO / EUMETNET OPERA composite · ${live.ageMin} min old` : 'ARSO / OPERA composite via api.meteorec.si'} demo={!live} actions={live ? <Badge tone={live.ageMin > 20 ? 'warning' : 'success'} dot>LIVE</Badge> : rd.status === 'loading' ? <Badge tone="accent">Loading…</Badge> : <Btn size="sm" variant="outline" onClick={rd.retry}>Retry</Btn>}>
+        <div className="relative rounded-md overflow-hidden border border-line bg-[#0d1319]" style={{ aspectRatio: '1.5 / 1', maxHeight: 520 }}>
+          {live ? <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={radarFrameUrl(live.frames[idx].stamp)} alt="Precipitation radar" className="absolute inset-0 w-full h-full object-fill" />
+            {places.map(([n, la, lo]) => { const p = radarXY(la, lo, live.bounds); return <div key={n} className="absolute -translate-x-1/2 -translate-y-1/2 flex items-center gap-1 pointer-events-none" style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%` }}><span className="w-1.5 h-1.5 rounded-full bg-accent ring-2 ring-bg" /><span className="text-2xs text-fg/80 drop-shadow">{n}</span></div>; })}
+            <div className="absolute left-2 top-2"><Badge>{new Date(live.frames[idx].time).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</Badge></div>
+          </> : <div className="absolute inset-0 flex items-center justify-center text-sm text-dim">{rd.status === 'error' ? `Radar unavailable (${rd.error})` : 'Loading radar…'}</div>}
+        </div>
+        {live && <>
+          <div className="flex items-center gap-3 mt-3"><Btn size="sm" variant="outline" onClick={() => setPlay(!play)}>{play ? 'Pause' : 'Play'}</Btn><input type="range" min={0} max={live.frames.length - 1} value={idx} onChange={(e) => { setPlay(false); setI(+e.target.value); }} className="flex-1 accent-[#35A7E8]" aria-label="Radar frame" /><span className="text-xs text-dim num w-12 text-right">{idx + 1}/{live.frames.length}</span></div>
+          <div className="flex gap-1 mt-3 items-center flex-wrap"><span className="text-2xs text-dim mr-1">mm/h</span>{live.legend.map((l) => <span key={l.mmh} className="text-2xs px-1.5 py-0.5 rounded" style={{ background: l.color, color: '#0B0F14' }}>{l.mmh}</span>)}</div>
+          <p className="text-2xs text-dim mt-2">Source: {live.sources.join(', ')} (ARSO – Agencija Republike Slovenije za okolje).</p>
+        </>}
+      </Panel>
+      <Panel title="Nowcast for Rečica ob Savinji" sub="Next 45 minutes from radar motion" demo={!v} actions={nc.status === 'live' ? <Badge tone="success" dot>LIVE · {nc.data.ageMin} min old</Badge> : undefined}>
+        {v ? <>
+          <div className="text-sm mb-2">{v.rainIn === null ? <b className="text-success">No rain expected in the next 45 min.</b> : <b className="text-warning">Rain in about {v.rainIn} min.</b>} <span className="text-mute">Now {v.now} mm/h · cells moving {nc.status === 'live' ? nc.data.moveKmh : ''} km/h.</span></div>
+          <BarC data={v.track.map((p) => ({ d: `+${p.t}`, mmh: p.mmh }))} x="d" series={[{ key: 'mmh', name: 'mm/h' }]} height={110} />
+        </> : <p className="text-sm text-dim">{nc.status === 'error' ? `Nowcast unavailable (${nc.error})` : 'Loading…'}</p>}
+      </Panel>
+    </div>
   );
 }
 
@@ -206,17 +224,26 @@ function Climate() {
 
 function Alerts() {
   const { s, addTask, toast } = useStore();
+  const ar = useArso();
   const [ack, setAck] = useState<string[]>([]);
+  const live = ar.status === 'live';
+  const list = live ? ar.data.map((a) => ({ id: a.type + a.start, level: a.level, type: a.label, area: 'Savinjska (SLOVENIA_NORTH-EAST)', text: a.desc + (a.more ? ` ${a.more}` : ''), when: a.timeStr })) : ALERTS.map((a) => ({ id: a.id, level: a.level.toLowerCase(), type: a.type, area: a.area, text: a.text, when: `${a.from} → ${a.to}` }));
+  const tone = (l: string) => (l === 'red' ? 'text-critical' : l === 'orange' ? 'text-warning' : l === 'yellow' ? 'text-warning' : 'text-success');
   return (
     <div className="space-y-3">
-      {ALERTS.map((a) => (
-        <div key={a.id} className={cn('panel p-3.5 flex gap-3 items-start', a.level === 'Yellow' && 'border-warning/40')}>
-          <AlertTriangle size={18} className={a.level === 'Yellow' ? 'text-warning' : 'text-success'} />
-          <div className="flex-1"><div className="flex gap-2 items-center flex-wrap"><b>{a.type}</b><Badge tone={a.level === 'Yellow' ? 'warning' : 'success'}>{a.level}</Badge><span className="text-xs text-dim">{a.area}</span></div><p className="text-sm text-mute mt-0.5">{a.text}</p><p className="text-xs text-dim mt-1">{a.from} → {a.to} · Source: ARSO (simulated)</p></div>
-          {a.level !== 'Green' && <div className="flex gap-1.5 flex-wrap justify-end"><Btn size="sm" variant="outline" disabled={ack.includes(a.id)} onClick={() => setAck([...ack, a.id])}>{ack.includes(a.id) ? 'Acknowledged' : 'Acknowledge'}</Btn><Btn size="sm" variant="outline" disabled={s.tasks.some((t) => t.title === `Publish update: ${a.type} warning`)} onClick={() => { addTask({ title: `Publish update: ${a.type} warning`, projectId: 'p-meteorec', priority: 'P1', dueIn: 1, tags: ['weather', 'alert'] }, { silent: true }); toast('Task created in Meteorec.si'); }}>{s.tasks.some((t) => t.title === `Publish update: ${a.type} warning`) ? 'Task exists' : '→ Task'}</Btn></div>}
-        </div>
-      ))}
-      <p className="text-xs text-dim">Alerts are demo content; Personal OS does not read real ARSO warnings in this prototype.</p>
+      <div className="flex items-center gap-2">{live ? <Badge tone="success" dot>LIVE · ARSO via api.meteorec.si</Badge> : ar.status === 'loading' ? <Badge tone="accent">Loading…</Badge> : <><DemoBadge label={`SIMULATED – ARSO unavailable`} /><Btn size="sm" variant="outline" onClick={ar.retry}>Retry</Btn></>}</div>
+      {live && list.length === 0 && <div className="panel p-4 text-sm text-success">No active ARSO warnings for this region.</div>}
+      {list.map((a) => {
+        const title = `Publish update: ${a.type} warning`; const has = s.tasks.some((t) => t.title === title);
+        return (
+          <div key={a.id} className={cn('panel p-3.5 flex gap-3 items-start', (a.level === 'yellow' || a.level === 'orange') && 'border-warning/40', a.level === 'red' && 'border-critical/50')}>
+            <AlertTriangle size={18} className={tone(a.level)} />
+            <div className="flex-1"><div className="flex gap-2 items-center flex-wrap"><b>{a.type}</b><Badge tone={a.level === 'red' ? 'critical' : a.level === 'green' ? 'success' : 'warning'}>{a.level[0].toUpperCase() + a.level.slice(1)}</Badge><span className="text-xs text-dim">{a.area}</span></div><p className="text-sm text-mute mt-0.5">{a.text}</p><p className="text-xs text-dim mt-1">{a.when}</p></div>
+            {a.level !== 'green' && <div className="flex gap-1.5 flex-wrap justify-end"><Btn size="sm" variant="outline" disabled={ack.includes(a.id)} onClick={() => setAck([...ack, a.id])}>{ack.includes(a.id) ? 'Acknowledged' : 'Acknowledge'}</Btn><Btn size="sm" variant="outline" disabled={has} onClick={() => { addTask({ title, projectId: 'p-meteorec', priority: a.level === 'yellow' ? 'P2' : 'P1', dueIn: 1, tags: ['weather', 'alert'] }, { silent: true }); toast('Task created in Meteorec.si'); }}>{has ? 'Task exists' : '→ Task'}</Btn></div>}
+          </div>
+        );
+      })}
+      <p className="text-xs text-dim">{live ? 'Vir: ARSO – Agencija Republike Slovenije za okolje.' : 'Simulated warnings are shown until ARSO data loads.'}</p>
     </div>
   );
 }

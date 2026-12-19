@@ -4,6 +4,7 @@ import { Camera, Plus } from 'lucide-react';
 import { useTab } from '@/hooks/useTab';
 import { useStore } from '@/lib/store';
 import { AreaC, Spark } from '@/components/charts';
+import { priceFor, searchCards, type CardHit } from '@/lib/tcg';
 import { Badge, Btn, DataTable, DemoBadge, Drawer, Field, KV, Kpi, Modal, PageHeader, Panel, Select, StatusBadge, Tabs, Toggle } from '@/components/ui';
 import { ANIMALS, ANIMAL_LOG, GEAR, PHOTOS } from '@/data/demo/hobbies';
 import { fmtEur, sum, uid } from '@/lib/utils';
@@ -23,9 +24,22 @@ export function HobbiesModule() {
   );
 }
 function Tcg() {
-  const { s, set, toast } = useStore();
+  const { s, set, toast, log } = useStore();
+  const [hits, setHits] = useState<CardHit[] | null>(null); const [busy, setBusy] = useState(false); const [lookErr, setLookErr] = useState('');
+  const [ref, setRef] = useState(false);
+  async function lookup(game: CardHit['game'], name: string) {
+    if (!name.trim()) { toast('Enter a name first', 'warn'); return; }
+    setBusy(true); setLookErr(''); setHits(null);
+    try { const h = await searchCards(game, name.trim()); setHits(h); if (!h.length) setLookErr('No cards found.'); } catch (e) { setLookErr(`Lookup failed (${String((e as Error).message ?? e)}). Enter values by hand.`); } finally { setBusy(false); }
+  }
+  async function refresh() {
+    setRef(true); let ok = 0, skip = 0, fail = 0; const upd: Record<string, number> = {};
+    for (const c of s.tcg.filter((x) => !x.sold)) { try { const v = await priceFor(c); if (v !== null) { upd[c.id] = v; ok++; } else skip++; } catch { fail++; } }
+    if (ok) set('tcg', (l) => l.map((x) => (upd[x.id] !== undefined ? { ...x, value: upd[x.id], live: true, priceAt: Date.now(), hist: [...x.hist.slice(1), upd[x.id]] } : x)));
+    setRef(false); log('Hobbies', `Card prices refreshed: ${ok} updated, ${skip} not matched, ${fail} failed`, ok ? 'success' : 'warning'); toast(`${ok} prices updated · ${skip} not matched · ${fail} failed`, ok ? 'ok' : 'warn');
+  }
   const [game, setGame] = useState('All'); const [sel, setSel] = useState<TcgCard | null>(null); const [add, setAdd] = useState(false);
-  const [f, setF] = useState({ name: '', set: '', game: 'Pokémon', buy: '', value: '' });
+  const [f, setF] = useState({ name: '', set: '', game: 'Pokémon', buy: '', value: '', rarity: '', live: false });
   const owned = s.tcg.filter((c) => !c.sold); const sold = s.tcg.filter((c) => c.sold);
   const rows = s.tcg.filter((c) => game === 'All' || c.game === game);
   const val = sum(owned.map((c) => c.value)), cost = sum(owned.map((c) => c.buy));
@@ -33,15 +47,17 @@ function Tcg() {
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3"><Kpi label="Cards owned" value={owned.length} /><Kpi label="Est. value" value={fmtEur(val)} delta={((val - cost) / cost) * 100} sub="vs. purchase" /><Kpi label="Watchlist" value={s.tcg.filter((c) => c.watch).length} /><Kpi label="Realised sales" value={fmtEur(sum(sold.map((c) => c.value - c.buy)))} sub={`${sold.length} sold`} /></div>
-      <Panel title="Inventory" demo actions={<Btn variant="primary" size="sm" onClick={() => setAdd(true)}><Plus size={12} />Add card</Btn>}>
+      <Panel title="Inventory" demo={!s.tcg.some((c) => c.live)} sub={s.tcg.some((c) => c.live) ? `${s.tcg.filter((c) => c.live).length} card(s) with live Cardmarket prices (EUR); others are simulated` : 'Prices are simulated until refreshed'} actions={<><Btn size="sm" variant="outline" disabled={ref} onClick={refresh}>{ref ? 'Refreshing…' : 'Refresh prices'}</Btn><Btn variant="primary" size="sm" onClick={() => setAdd(true)}><Plus size={12} />Add card</Btn></>}>
         <DataTable rows={rows} onRow={setSel} pageSize={10} toolbar={<Select value={game} onChange={setGame} options={['All', 'Pokémon', 'Yu-Gi-Oh!']} label="Game" />}
-          cols={[{ key: 'name', label: 'Card', render: (c) => <div><div className="font-medium">{c.name}</div><div className="text-2xs text-dim">{c.set}</div></div> }, { key: 'game', label: 'Game' }, { key: 'rarity', label: 'Rarity' }, { key: 'condition', label: 'Cond.' }, { key: 'buy', label: 'Bought', align: 'right', render: (c) => fmtEur(c.buy) }, { key: 'value', label: 'Est. value', align: 'right', render: (c) => fmtEur(c.value) }, { key: 'pl', label: 'P/L', align: 'right', value: (c) => c.value - c.buy, render: (c) => <span className={c.value >= c.buy ? 'text-success' : 'text-critical'}>{c.value >= c.buy ? '+' : ''}{fmtEur(c.value - c.buy)}</span> }, { key: 'trend', label: '20d', value: (c) => c.hist[19] - c.hist[0], render: (c) => <div className="w-16 h-6"><Spark data={c.hist} color={c.hist[19] >= c.hist[0] ? '#28B985' : '#E05252'} /></div> }, { key: 'watch', label: 'Watch', render: (c) => c.sold ? <Badge>Sold</Badge> : <span onClick={(e) => e.stopPropagation()}><Toggle on={c.watch} label={`Watch ${c.name}`} onChange={(v) => set('tcg', (l) => l.map((x) => (x.id === c.id ? { ...x, watch: v } : x)))} /></span> }]} />
+          cols={[{ key: 'name', label: 'Card', render: (c) => <div><div className="font-medium">{c.name}</div><div className="text-2xs text-dim">{c.set}</div></div> }, { key: 'game', label: 'Game' }, { key: 'rarity', label: 'Rarity' }, { key: 'condition', label: 'Cond.' }, { key: 'buy', label: 'Bought', align: 'right', render: (c) => fmtEur(c.buy) }, { key: 'value', label: 'Est. value', align: 'right', render: (c) => <span>{fmtEur(c.value)}{c.live && <span className="ml-1 text-2xs text-success" title="Live Cardmarket price">●</span>}</span> }, { key: 'pl', label: 'P/L', align: 'right', value: (c) => c.value - c.buy, render: (c) => <span className={c.value >= c.buy ? 'text-success' : 'text-critical'}>{c.value >= c.buy ? '+' : ''}{fmtEur(c.value - c.buy)}</span> }, { key: 'trend', label: '20d', value: (c) => c.hist[19] - c.hist[0], render: (c) => <div className="w-16 h-6"><Spark data={c.hist} color={c.hist[19] >= c.hist[0] ? '#28B985' : '#E05252'} /></div> }, { key: 'watch', label: 'Watch', render: (c) => c.sold ? <Badge>Sold</Badge> : <span onClick={(e) => e.stopPropagation()}><Toggle on={c.watch} label={`Watch ${c.name}`} onChange={(v) => set('tcg', (l) => l.map((x) => (x.id === c.id ? { ...x, watch: v } : x)))} /></span> }]} />
       </Panel>
       <Drawer open={!!sel2} onClose={() => setSel(null)} title={sel2?.name ?? ''} sub={sel2 ? `${sel2.set} · ${sel2.rarity}` : ''} footer={sel2 && !sel2.sold && <Btn variant="outline" onClick={() => { set('tcg', (l) => l.map((x) => (x.id === sel2.id ? { ...x, sold: true, watch: false } : x))); toast('Marked as sold (local record)'); setSel(null); }}>Mark as sold</Btn>}>
         {sel2 && <><div><KV k="Game" v={sel2.game} /><KV k="Condition" v={sel2.condition} /><KV k="Purchase" v={fmtEur(sel2.buy)} /><KV k="Estimated" v={fmtEur(sel2.value)} /></div><div className="label">Simulated price history (20 d)</div><AreaC data={sel2.hist.map((v, i) => ({ d: `${i + 1}`, v }))} x="d" series={[{ key: 'v', name: '€' }]} height={160} /></>}
       </Drawer>
-      <Modal open={add} onClose={() => setAdd(false)} title="Add card" footer={<><Btn variant="ghost" onClick={() => setAdd(false)}>Cancel</Btn><Btn variant="primary" onClick={() => { if (!f.name.trim()) { toast('Name required', 'warn'); return; } const v = +f.value || +f.buy || 1; set('tcg', (l) => [{ id: uid('k'), game: f.game as TcgCard['game'], name: f.name, set: f.set || '—', rarity: 'Rare', condition: 'NM', buy: +f.buy || 0, value: v, watch: false, hist: Array.from({ length: 20 }, (_, i) => +(v * (0.95 + Math.sin(i) * 0.03)).toFixed(2)) }, ...l]); setAdd(false); setF({ name: '', set: '', game: 'Pokémon', buy: '', value: '' }); toast('Card added'); }}>Add</Btn></>}>
-        <Field label="Name"><input className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+      <Modal open={add} onClose={() => setAdd(false)} title="Add card" footer={<><Btn variant="ghost" onClick={() => setAdd(false)}>Cancel</Btn><Btn variant="primary" onClick={() => { if (!f.name.trim()) { toast('Name required', 'warn'); return; } const v = +f.value || +f.buy || 1; set('tcg', (l) => [{ id: uid('k'), game: f.game as TcgCard['game'], name: f.name, set: f.set || '—', rarity: f.rarity || 'Rare', condition: 'NM', buy: +f.buy || 0, value: v, watch: false, live: f.live || undefined, priceAt: f.live ? Date.now() : undefined, hist: Array.from({ length: 20 }, (_, i) => +(v * (0.95 + Math.sin(i) * 0.03)).toFixed(2)) }, ...l]); setAdd(false); setF({ name: '', set: '', game: 'Pokémon', buy: '', value: '', rarity: '', live: false }); setHits(null); toast('Card added'); }}>Add</Btn></>}>
+        <Field label="Name"><div className="flex gap-2"><input className="input flex-1" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value, live: false })} onKeyDown={(e) => e.key === 'Enter' && lookup(f.game as CardHit['game'], f.name)} /><Btn variant="outline" size="sm" disabled={busy} onClick={() => lookup(f.game as CardHit['game'], f.name)}>{busy ? 'Searching…' : 'Look up'}</Btn></div></Field>
+        {lookErr && <p className="text-xs text-warning mb-2">{lookErr}</p>}
+        {hits && hits.length > 0 && <div className="max-h-52 overflow-y-auto mb-3 border border-line rounded-md divide-y divide-line">{hits.map((h) => <button key={h.id} type="button" className="w-full flex items-center gap-3 p-2 text-left hover:bg-elevated" onClick={() => { setF({ ...f, name: h.name, set: h.set, rarity: h.rarity, value: h.price !== null ? String(h.price) : f.value, live: h.price !== null }); setHits(null); }}>{/* eslint-disable-next-line @next/next/no-img-element */}{h.image && <img src={h.image} alt="" className="w-8 h-11 object-contain" />}<span className="flex-1 min-w-0"><span className="block text-sm truncate">{h.name}</span><span className="block text-2xs text-dim truncate">{h.set} · {h.rarity}</span></span><span className="text-sm num">{h.price !== null ? fmtEur(h.price) : 'no price'}</span></button>)}<p className="text-2xs text-dim p-2">Prices: Cardmarket trend via {f.game === 'Pokémon' ? 'pokemontcg.io' : 'YGOPRODeck'}.</p></div>}
         <div className="grid grid-cols-2 gap-3"><Field label="Set"><input className="input" value={f.set} onChange={(e) => setF({ ...f, set: e.target.value })} /></Field><Field label="Game"><select className="input" value={f.game} onChange={(e) => setF({ ...f, game: e.target.value })}><option>Pokémon</option><option>Yu-Gi-Oh!</option></select></Field><Field label="Bought (€)"><input type="number" className="input" value={f.buy} onChange={(e) => setF({ ...f, buy: e.target.value })} /></Field><Field label="Est. value (€)"><input type="number" className="input" value={f.value} onChange={(e) => setF({ ...f, value: e.target.value })} /></Field></div>
       </Modal>
     </div>

@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { useStore } from '@/lib/store';
 import { useLiveWeather, wmo } from '@/lib/openmeteo';
 import { useStation } from '@/lib/station';
+import { useArso } from '@/lib/meteorec';
 
 /** Poveže prave vremenske podatke z drugimi moduli: obvestila, predlog vsebine, avtomatizacija, activity feed.
  *  Vsak signal ima stabilen id (dan + vrsta), zato se ne podvaja. */
@@ -12,6 +13,15 @@ export function useWeatherSignals() {
   const stn = useStation(ready);
   const gust = stn.status === 'live' ? stn.data.now.gust : null;
   const gustSrc = gust !== null ? 'Station IREICA1' : 'Live model analysis for Rečica ob Savinji (Open-Meteo)';
+  const ar = useArso(ready);
+  const arData = ar.status === 'live' ? ar.data : null;
+  useEffect(() => {
+    if (!ready || !arData) return;
+    for (const a of arData) {
+      if (a.level !== 'orange' && a.level !== 'red') continue;
+      notify({ id: `sig-arso-${a.type}-${a.start}`, title: `ARSO ${a.level} warning: ${a.label}`, body: `${a.desc} (Vir: ARSO)`, tone: a.level === 'red' ? 'critical' : 'warning', module: 'Weather', href: '/weather/?tab=alerts' });
+    }
+  }, [ready, arData, notify]);
   const d0 = lw.status === 'live' ? lw.data : null;
   useEffect(() => {
     if (!ready || !d0) return;
