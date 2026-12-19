@@ -1,9 +1,9 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Agent, Approval, Automation, ContentIdea, CalendarItem, Idea, NotificationItem, Project, RangeKey, Task, TcgCard } from '@/types';
+import type { ActivityItem, Agent, Approval, Automation, ContentIdea, CalendarItem, Idea, NotificationItem, Project, RangeKey, Task, TcgCard } from '@/types';
 import { PROJECTS, TASKS, IDEAS } from '@/data/demo/projects';
 import { AGENTS, AUTOMATIONS, APPROVALS } from '@/data/demo/ai';
-import { NOTIFICATIONS } from '@/data/demo/notifications';
+import { NOTIFICATIONS, ACTIVITY } from '@/data/demo/notifications';
 import { CONTENT_IDEAS, CAL_ITEMS } from '@/data/demo/meteorec';
 import { TCG0 } from '@/data/demo/hobbies';
 import { SHOPPING0, HABITS0, TODAY_ITEMS } from '@/data/demo/personal';
@@ -23,6 +23,8 @@ interface State {
   tcg: TcgCard[]; shopping: { id: string; text: string; done: boolean }[];
   habits: { id: string; name: string; week: number[] }[]; today: { id: string; time: string; title: string; kind: string; done: boolean }[];
   integrations: Record<string, IntStatus>;
+  activity: ActivityItem[];
+  sync: { url: string; anonKey: string; email: string; enabled: boolean };
 }
 const initial = (): State => ({
   collapsed: false, aiOpen: false, range: '30d', seed: 1,
@@ -30,6 +32,8 @@ const initial = (): State => ({
   tasks: TASKS, projects: PROJECTS, ideas: IDEAS, automations: AUTOMATIONS, agents: AGENTS, approvals: APPROVALS,
   notifications: NOTIFICATIONS, contentIdeas: CONTENT_IDEAS, calItems: CAL_ITEMS, tcg: TCG0, shopping: SHOPPING0, habits: HABITS0, today: TODAY_ITEMS,
   integrations: Object.fromEntries(INTEGRATIONS.map((i) => [i.id, i.status])),
+  activity: ACTIVITY,
+  sync: { url: '', anonKey: '', email: '', enabled: false },
 });
 
 interface Ctx {
@@ -37,6 +41,10 @@ interface Ctx {
   set: <K extends keyof State>(k: K, v: State[K] | ((p: State[K]) => State[K])) => void;
   toast: (msg: string, tone?: 'ok' | 'warn') => void;
   resetDemo: () => void;
+  log: (who: string, what: string, tone?: ActivityItem['tone']) => void;
+  notify: (n: Omit<NotificationItem, 'read' | 'when'> & { when?: string }) => void;
+  addTask: (t: Partial<Task> & { title: string }, opts?: { silent?: boolean }) => void;
+  moveTask: (id: string, status: Task['status']) => void;
   palette: boolean; setPalette: (b: boolean) => void;
   notifOpen: boolean; setNotifOpen: (b: boolean) => void;
 }
@@ -52,6 +60,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [notifOpen, setNotifOpen] = useState(false);
   const [toasts, setToasts] = useState<{ id: number; msg: string; tone: 'ok' | 'warn' }[]>([]);
   const tid = useRef(0);
+  const sRef = useRef(s);
+  sRef.current = s;
 
   useEffect(() => {
     setToday(new Date());
@@ -71,7 +81,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
   const resetDemo = useCallback(() => { localStorage.removeItem(KEY); setS(initial()); toast('Demo data reset to defaults'); }, [toast]);
 
-  const value = useMemo(() => ({ s, ready, today, set, toast, resetDemo, palette, setPalette, notifOpen, setNotifOpen }), [s, ready, today, set, toast, resetDemo, palette, notifOpen]);
+  const log = useCallback<Ctx['log']>((who, what, tone = 'accent') => setS((p) => ({ ...p, activity: [{ id: `ac_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`, who, what, tone, at: Date.now() }, ...p.activity].slice(0, 40) })), []);
+  const notify = useCallback<Ctx['notify']>((n) => setS((p) => (p.notifications.some((x) => x.id === n.id) ? p : { ...p, notifications: [{ ...n, when: n.when ?? 'just now', read: false }, ...p.notifications] })), []);
+  const addTask = useCallback<Ctx['addTask']>((t, opts) => {
+    setS((p) => ({ ...p, tasks: [{ id: `t_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`, projectId: p.projects[0]?.id ?? '', status: 'todo', priority: 'P2', dueIn: 3, tags: [], ...t }, ...p.tasks] }));
+    if (!opts?.silent) toast(`Task created: ${t.title}`);
+    log('You', `created task "${t.title}"`, 'accent');
+  }, [toast, log]);
+  const moveTask = useCallback<Ctx['moveTask']>((id, status) => {
+    const cur = sRef.current.tasks.find((x) => x.id === id);
+    if (cur && cur.status !== 'done' && status === 'done') log('You', `completed "${cur.title}"`, 'success');
+    setS((p) => ({ ...p, tasks: p.tasks.map((x) => (x.id === id ? { ...x, status } : x)) }));
+  }, [log]);
+  const value = useMemo(() => ({ s, ready, today, set, toast, resetDemo, log, notify, addTask, moveTask, palette, setPalette, notifOpen, setNotifOpen }), [s, ready, today, set, toast, resetDemo, log, notify, addTask, moveTask, palette, notifOpen]);
   return (
     <C.Provider value={value}>
       {children}
@@ -88,3 +110,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 export const useStore = () => { const c = useContext(C); if (!c) throw new Error('StoreProvider missing'); return c; };
 export const useDays = () => { const { s } = useStore(); return { '7d': 7, '30d': 30, '90d': 90 }[s.range]; };
 export const useDate = (offset: number) => { const { today } = useStore(); return addDays(today, offset); };
+
+/** Napredek projekta izhaja iz nalog (done / vse); brez nalog velja ročna vrednost. */
+export const projectProgress = (p: Project, tasks: Task[]) => {
+  const l = tasks.filter((t) => t.projectId === p.id);
+  return l.length ? Math.round((l.filter((t) => t.status === 'done').length / l.length) * 100) : p.progress;
+};
+export const ago = (at: number) => { const m = Math.max(0, Math.round((Date.now() - at) / 60000)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };

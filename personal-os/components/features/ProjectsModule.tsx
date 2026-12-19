@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Calendar as CalIcon, Lightbulb, Plus, Trash2, ArrowRight } from 'lucide-react';
-import { useStore } from '@/lib/store';
+import { projectProgress, useStore } from '@/lib/store';
 import { useTab } from '@/hooks/useTab';
 import { Badge, Btn, Check, DataTable, Drawer, EmptyState, Field, KV, Modal, PageHeader, Panel, Progress, Select, StatusBadge, Tabs, DemoBadge, type Col } from '@/components/ui';
 import { addDays, cn, shortDate, uid } from '@/lib/utils';
@@ -13,7 +13,7 @@ const COLS: { id: TaskStatus; label: string }[] = [{ id: 'todo', label: 'To do' 
 const PRI_TONE = { P1: 'critical', P2: 'warning', P3: 'neutral' } as const;
 
 export function ProjectsModule() {
-  const { s, set, today, toast } = useStore();
+  const { s, set, today, toast, moveTask, addTask } = useStore();
   const [tab, setTab] = useTab(TABS, 'projects');
   const router = useRouter();
   const sp = useSearchParams();
@@ -34,11 +34,12 @@ export function ProjectsModule() {
   const pcolor = (id: string) => s.projects.find((p) => p.id === id)?.color ?? '#6B7889';
   const tasks = useMemo(() => (pf === 'All' ? s.tasks : s.tasks.filter((t) => t.projectId === pf)), [s.tasks, pf]);
   const projectNames = ['All', ...s.projects.map((p) => p.id)];
-  const move = (id: string, status: TaskStatus) => { set('tasks', (l) => l.map((t) => (t.id === id ? { ...t, status } : t))); };
+  const move = (id: string, status: TaskStatus) => moveTask(id, status);
+  const prog = (p: Project) => projectProgress(p, s.tasks);
   const saveTask = (t: Partial<Task>) => {
     if (!t.title?.trim()) { toast('Title is required', 'warn'); return; }
     if (t.id) { set('tasks', (l) => l.map((x) => (x.id === t.id ? { ...x, ...t } as Task : x))); toast('Task updated'); }
-    else { set('tasks', (l) => [{ id: uid('t'), title: t.title!, projectId: t.projectId ?? s.projects[0].id, status: t.status ?? 'todo', priority: t.priority ?? 'P2', dueIn: t.dueIn ?? 3, tags: t.tags ?? [], notes: t.notes }, ...l]); toast('Task created'); }
+    else addTask({ title: t.title!, projectId: t.projectId ?? s.projects[0].id, status: t.status ?? 'todo', priority: t.priority ?? 'P2', dueIn: t.dueIn ?? 3, tags: t.tags ?? [], notes: t.notes });
     setTaskModal(null);
   };
 
@@ -70,7 +71,7 @@ export function ProjectsModule() {
               <button key={p.id} onClick={() => setProj(p)} className="panel p-4 text-left space-y-2.5 hover:border-accent/40 transition-colors">
                 <div className="flex items-start justify-between gap-2"><div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-sm" style={{ background: p.color }} /><h3 className="font-semibold">{p.name}</h3></div><div className="flex gap-1"><Badge tone={PRI_TONE[p.priority]}>{p.priority}</Badge><StatusBadge s={p.status} /></div></div>
                 <p className="text-xs text-mute">{p.description}</p>
-                <div><div className="flex justify-between text-xs mb-1"><span className="text-dim">Goal: {p.goal}</span><span className="num">{p.progress}%</span></div><Progress value={p.progress} color={p.color} /></div>
+                <div><div className="flex justify-between text-xs mb-1"><span className="text-dim">Goal: {p.goal}</span><span className="num">{prog(p)}%</span></div><Progress value={prog(p)} color={p.color} /></div>
                 <div className="flex justify-between text-xs text-dim"><span>{open} open tasks</span><span>Due {shortDate(addDays(today, p.dueIn))}</span></div>
                 <p className="text-xs text-mute border-t border-line pt-2"><span className="text-accent">AI summary · </span>{p.aiSummary}</p>
               </button>
@@ -113,7 +114,7 @@ export function ProjectsModule() {
             {s.projects.map((p) => { const start = Math.max(0, p.dueIn - Math.round(70 * (p.status === 'Planning' ? 0.4 : 1))); const w = Math.max(6, ((p.dueIn - start) / 120) * 100); return (
               <div key={p.id} className="flex items-center gap-3 cursor-pointer" onClick={() => setProj(p)}>
                 <div className="w-36 truncate text-sm shrink-0">{p.name}</div>
-                <div className="flex-1 h-6 bg-bg rounded relative border border-line"><div className="absolute h-full rounded flex items-center px-2 text-2xs font-medium text-bg" style={{ left: `${(start / 120) * 100}%`, width: `${w}%`, background: p.color }}>{p.progress}%</div></div>
+                <div className="flex-1 h-6 bg-bg rounded relative border border-line"><div className="absolute h-full rounded flex items-center px-2 text-2xs font-medium text-bg" style={{ left: `${(start / 120) * 100}%`, width: `${w}%`, background: p.color }}>{prog(p)}%</div></div>
               </div>); })}
           </div></div>
         </Panel>
@@ -126,12 +127,11 @@ export function ProjectsModule() {
       <Drawer open={!!proj} onClose={() => setProj(null)} title={proj?.name ?? ''} sub={proj?.description} width={500}>
         {proj && (() => { const p = s.projects.find((x) => x.id === proj.id) ?? proj; return <>
           <div className="flex gap-2"><StatusBadge s={p.status} /><Badge tone={PRI_TONE[p.priority]}>{p.priority}</Badge></div>
-          <div><KV k="Goal" v={p.goal} /><KV k="Progress" v={`${p.progress}%`} /><KV k="Due" v={shortDate(addDays(today, p.dueIn))} /></div>
+          <div><KV k="Goal" v={p.goal} /><KV k="Progress" v={`${prog(p)}% (from tasks)`} /><KV k="Due" v={shortDate(addDays(today, p.dueIn))} /></div>
           <div className="text-sm p-3 rounded-md border border-accent/25 bg-accent/5"><div className="label text-accent mb-1">AI summary (simulated)</div>{p.aiSummary}</div>
           <div><div className="label mb-1.5">Open tasks</div><ul className="space-y-1">{s.tasks.filter((t) => t.projectId === p.id && t.status !== 'done').map((t) => <li key={t.id} className="flex items-center gap-2 text-sm"><Check on={false} label="Complete" onChange={() => { move(t.id, 'done'); toast('Task completed'); }} />{t.title}</li>)}</ul></div>
           <div><div className="label mb-1.5">Linked notes & documents</div><div className="flex flex-wrap gap-1.5">{[...p.notes, ...p.docs].map((n) => <Badge key={n}>{n}</Badge>)}</div></div>
           <div><div className="label mb-1.5">History</div><ul className="space-y-1.5">{p.history.map((h, i) => <li key={i} className="text-sm text-mute"><span className="text-dim text-xs">{h.dayAgo}d ago · </span>{h.text}</li>)}</ul></div>
-          <label className="block"><span className="label">Progress</span><input type="range" min={0} max={100} value={p.progress} onChange={(e) => set('projects', (l) => l.map((x) => (x.id === p.id ? { ...x, progress: +e.target.value } : x)))} className="w-full accent-[#35A7E8]" /></label>
         </>; })()}
       </Drawer>
     </div>

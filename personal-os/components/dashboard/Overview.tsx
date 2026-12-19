@@ -2,10 +2,11 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, CalendarClock, CloudSun, FolderKanban, Lightbulb, ListChecks, Plus, RefreshCw, SlidersHorizontal, Sparkles, Wind, Zap } from 'lucide-react';
-import { useDate, useDays, useStore, WIDGETS, type WidgetId } from '@/lib/store';
+import { ago, projectProgress, useDays, useStore, WIDGETS, type WidgetId } from '@/lib/store';
+import { useLiveWeather } from '@/lib/openmeteo';
 import { Badge, Btn, Check, Drawer, DemoBadge, EmptyState, Kpi, Panel, Progress, Skeleton, StatusBadge, Toggle, useFakeLoad, KV } from '@/components/ui';
 import { AreaC, BarC, Spark } from '@/components/charts';
-import { ACTIVITY, EVENTS } from '@/data/demo/notifications';
+import { EVENTS } from '@/data/demo/notifications';
 import { hourly24, stationNow } from '@/data/demo/weather';
 import { adTrend, ecommerce } from '@/data/demo/business';
 import { seoTrend } from '@/data/demo/meteorec';
@@ -25,7 +26,9 @@ const META: Record<WidgetId, { title: string; span: string; mobile: number }> = 
 const jitter = (v: number, seed: number, i: number) => (seed <= 1 ? v : +(v * (1 + (rng(seed * 97 + i)() - 0.5) * 0.12)).toFixed(2));
 
 export function Overview() {
-  const { s, set, today, toast, setNotifOpen } = useStore();
+  const { s, set, today, toast, setNotifOpen, moveTask } = useStore();
+  const lw = useLiveWeather('Rečica ob Savinji');
+  const live = lw.status === 'live' ? lw.data : null;
   const days = useDays();
   const loading = useFakeLoad(`${s.seed}-${s.range}`, 600);
   const [custom, setCustom] = useState(false);
@@ -34,8 +37,10 @@ export function Overview() {
   const meta = useMemo(() => adTrend(days, 'Meta').map((r, i) => ({ ...r, spend: jitter(r.spend, s.seed, i), revenue: jitter(r.revenue, s.seed, i + 500) })), [days, s.seed]);
   const seo = useMemo(() => seoTrend(days).map((r, i) => ({ ...r, clicks: Math.round(jitter(r.clicks, s.seed, i + 900)) })), [days, s.seed]);
   const shop = useMemo(() => ecommerce(days), [days]);
-  const hrs = useMemo(() => hourly24('Rečica ob Savinji'), []);
-  const st = stationNow('Rečica ob Savinji');
+  const simHrs = useMemo(() => hourly24('Rečica ob Savinji'), []);
+  const hrs = live ? live.hourly : simHrs;
+  const sim = stationNow('Rečica ob Savinji');
+  const st = live ? { ...sim, temp: live.current.temp, feels: live.current.feels, hum: live.current.hum, wind: live.current.wind, windDir: live.current.windDir, gust: live.current.gust, pressure: live.current.pressure } : sim;
 
   const spend = sum(meta.map((r) => r.spend)), rev = sum(meta.map((r) => r.revenue));
   const half = Math.floor(meta.length / 2);
@@ -60,7 +65,7 @@ export function Overview() {
         <div className="flex items-end justify-between"><div><div className="text-3xl font-semibold num tracking-tight">{st.temp.toFixed(1)}°</div><div className="text-xs text-mute">Feels {st.feels.toFixed(1)}° · Humidity {st.hum}%</div></div>
           <div className="text-right text-xs text-mute space-y-0.5"><div className="flex items-center gap-1 justify-end"><Wind size={12} />{st.wind} km/h {st.windDir}</div><div>Gust {st.gust} km/h</div><div>{st.pressure} hPa</div></div></div>
         <AreaC data={hrs} x="h" series={[{ key: 'temp', name: 'Temp', color: '#35A7E8' }]} height={96} unit="°C" xInterval={5} />
-        <div className="flex items-center gap-1.5 text-xs text-warning"><AlertTriangle size={12} />Yellow wind warning from 18:00 (simulated ARSO)</div>
+        {live ? <div className="flex items-center gap-1.5 text-xs text-success"><span className="w-1.5 h-1.5 rounded-full bg-success" />Live · Open-Meteo model analysis (station feed not connected)</div> : <div className="flex items-center gap-1.5 text-xs text-warning"><AlertTriangle size={12} />Yellow wind warning from 18:00 (simulated ARSO)</div>}
       </div>
     ),
     business: () => (
@@ -80,12 +85,12 @@ export function Overview() {
     ),
     projects: () => (
       <div className="space-y-2.5">
-        {s.projects.slice(0, 5).map((p) => (
+        {s.projects.slice(0, 5).map((p) => { const pr = projectProgress(p, s.tasks); return (
           <Link href="/projects/?tab=projects" key={p.id} className="block group">
-            <div className="flex items-center justify-between text-sm mb-1"><span className="flex items-center gap-1.5 truncate"><span className="w-2 h-2 rounded-sm" style={{ background: p.color }} />{p.name}</span><span className="num text-mute text-xs">{p.progress}%</span></div>
-            <Progress value={p.progress} color={p.color} />
+            <div className="flex items-center justify-between text-sm mb-1"><span className="flex items-center gap-1.5 truncate"><span className="w-2 h-2 rounded-sm" style={{ background: p.color }} />{p.name}</span><span className="num text-mute text-xs">{pr}%</span></div>
+            <Progress value={pr} color={p.color} />
           </Link>
-        ))}
+        ); })}
       </div>
     ),
     tasks: () => (
@@ -96,7 +101,7 @@ export function Overview() {
           <ul className="space-y-1">
             {[...openTasks].sort((a, b) => a.dueIn - b.dueIn).slice(0, 5).map((t) => (
               <li key={t.id} className="flex items-center gap-2 py-1">
-                <Check on={false} label={`Complete ${t.title}`} onChange={() => { set('tasks', (l) => l.map((x) => (x.id === t.id ? { ...x, status: 'done' } : x))); toast(`Completed: ${t.title}`); }} />
+                <Check on={false} label={`Complete ${t.title}`} onChange={() => { moveTask(t.id, 'done'); toast(`Completed: ${t.title}`); }} />
                 <span className="truncate text-sm flex-1">{t.title}</span>
                 <span className={cn('text-2xs num', t.dueIn <= 1 ? 'text-critical' : 'text-dim')}>{t.dueIn <= 0 ? 'today' : `${t.dueIn}d`}</span>
               </li>
@@ -115,8 +120,8 @@ export function Overview() {
     ),
     activity: () => (
       <ul className="space-y-2.5">
-        {ACTIVITY.map((a) => (
-          <li key={a.id} className="flex gap-2.5 text-sm"><span className={cn('mt-1.5 w-1.5 h-1.5 rounded-full shrink-0', { success: 'bg-success', warning: 'bg-warning', accent: 'bg-accent' }[a.tone])} /><div><span className="font-medium">{a.who}</span> <span className="text-mute">{a.what}</span><div className="text-2xs text-dim">{a.when}</div></div></li>
+        {s.activity.slice(0, 7).map((a) => (
+          <li key={a.id} className="flex gap-2.5 text-sm"><span className={cn('mt-1.5 w-1.5 h-1.5 rounded-full shrink-0', { success: 'bg-success', warning: 'bg-warning', accent: 'bg-accent' }[a.tone])} /><div><span className="font-medium">{a.who}</span> <span className="text-mute">{a.what}</span><div className="text-2xs text-dim">{a.at ? ago(a.at) : a.when}</div></div></li>
         ))}
       </ul>
     ),
@@ -154,7 +159,7 @@ export function Overview() {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-3">
         {order.filter((w) => w.visible).map((w) => (
           <div key={w.id} className={cn(META[w.id].span, 'min-w-0')} style={{ order: META[w.id].mobile }}>
-            <Panel title={META[w.id].title} demo={w.id !== 'quick' && w.id !== 'tasks'} className="h-full" onExpand={w.id === 'quick' ? undefined : () => setDetail(w.id)}>
+            <Panel title={META[w.id].title} demo={w.id !== 'quick' && w.id !== 'tasks' && w.id !== 'activity' && !(w.id === 'weather' && !!live)} className="h-full" onExpand={w.id === 'quick' ? undefined : () => setDetail(w.id)}>
               {loading && w.id !== 'quick' ? <div className="space-y-2"><Skeleton className="h-5 w-1/2" /><Skeleton className="h-24" /><Skeleton className="h-4 w-2/3" /></div> : body[w.id]()}
             </Panel>
           </div>
@@ -227,9 +232,9 @@ function WidgetDetail({ id, meta, seo, shop }: { id: WidgetId; meta: { d: string
       {id === 'weather' && <><AreaC data={hourly24('Rečica ob Savinji')} x="h" series={[{ key: 'temp', name: 'Temp °C' }, { key: 'wind', name: 'Wind km/h', color: '#28B985' }]} height={200} legend xInterval={3} /><KV k="Station" v="IREICA1 (simulated)" /><KV k="Pressure" v="1016.4 hPa" /><KV k="24h rain" v="1.2 mm" /></>}
       {id === 'business' && <><AreaC data={meta} x="d" series={[{ key: 'revenue', name: 'Revenue', color: '#28B985' }, { key: 'spend', name: 'Spend', color: '#E5A33B' }]} height={200} legend /><BarC data={shop} x="d" series={[{ key: 'orders', name: 'Orders' }]} height={140} /></>}
       {id === 'meteorec' && <><AreaC data={seo} x="d" series={[{ key: 'clicks', name: 'Clicks' }]} height={180} /><AreaC data={seo} x="d" series={[{ key: 'impressions', name: 'Impressions', color: '#B58CF0' }]} height={140} /></>}
-      {id === 'projects' && <ul className="space-y-3">{s.projects.map((p) => <li key={p.id}><div className="flex justify-between"><b>{p.name}</b><StatusBadge s={p.status} /></div><p className="text-xs text-mute my-1">{p.aiSummary}</p><Progress value={p.progress} color={p.color} /></li>)}</ul>}
+      {id === 'projects' && <ul className="space-y-3">{s.projects.map((p) => <li key={p.id}><div className="flex justify-between"><b>{p.name}</b><StatusBadge s={p.status} /></div><p className="text-xs text-mute my-1">{p.aiSummary}</p><Progress value={projectProgress(p, s.tasks)} color={p.color} /></li>)}</ul>}
       {id === 'tasks' && <ul className="space-y-1.5">{s.tasks.filter((t) => t.status !== 'done').sort((a, b) => a.dueIn - b.dueIn).map((t) => <li key={t.id} className="flex justify-between text-sm border-b border-line/60 py-1.5"><span>{t.title}</span><span className="text-dim">{t.priority} · {t.dueIn}d</span></li>)}</ul>}
-      {id === 'activity' && <ul className="space-y-2">{ACTIVITY.map((a) => <li key={a.id} className="text-sm"><b>{a.who}</b> <span className="text-mute">{a.what}</span> <span className="text-dim text-xs">· {a.when}</span></li>)}</ul>}
+      {id === 'activity' && <ul className="space-y-2">{s.activity.map((a) => <li key={a.id} className="text-sm"><b>{a.who}</b> <span className="text-mute">{a.what}</span> <span className="text-dim text-xs">· {a.at ? ago(a.at) : a.when}</span></li>)}</ul>}
       {id === 'briefing' && <Briefing />}
       <Link href={link} className="inline-flex items-center gap-1 text-sm text-accent hover:underline">Open module <ArrowRight size={13} /></Link>
     </>

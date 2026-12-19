@@ -6,7 +6,7 @@ import { Badge, Btn, EmptyState } from '@/components/ui';
 import { cn } from '@/lib/utils';
 
 export function NotificationCenter() {
-  const { s, set, notifOpen, setNotifOpen } = useStore();
+  const { s, set, notifOpen, setNotifOpen, addTask, toast } = useStore();
   if (!notifOpen) return null;
   return (
     <>
@@ -20,7 +20,7 @@ export function NotificationCenter() {
             <Link key={n.id} href={n.href} onClick={() => { set('notifications', (l) => l.map((x) => (x.id === n.id ? { ...x, read: true } : x))); setNotifOpen(false); }}
               className={cn('flex gap-2.5 px-3.5 py-2.5 border-b border-line/60 hover:bg-elevated/60', !n.read && 'bg-accent/5')}>
               <span className={cn('mt-1.5 w-1.5 h-1.5 rounded-full shrink-0', n.read ? 'bg-transparent' : { success: 'bg-success', warning: 'bg-warning', critical: 'bg-critical', accent: 'bg-accent', neutral: 'bg-mute' }[n.tone])} />
-              <div className="min-w-0"><div className="text-sm font-medium">{n.title}</div><p className="text-xs text-mute">{n.body}</p><div className="text-2xs text-dim mt-0.5">{n.module} · {n.when}</div></div>
+              <div className="min-w-0 flex-1"><div className="text-sm font-medium">{n.title}</div><p className="text-xs text-mute">{n.body}</p><div className="text-2xs text-dim mt-0.5 flex items-center gap-2">{n.module} · {n.when}{n.tone !== 'success' && !s.tasks.some((t) => t.title === `Follow up: ${n.title}`) && <button onClick={(e) => { e.preventDefault(); e.stopPropagation(); addTask({ title: `Follow up: ${n.title}`, priority: n.tone === 'critical' ? 'P1' : 'P2', dueIn: 1, tags: ['from-alert'] }, { silent: true }); toast('Task created from notification'); }} className="ml-auto text-accent hover:underline">+ Task</button>}</div></div>
             </Link>
           ))}
         </div>

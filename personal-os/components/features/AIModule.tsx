@@ -12,7 +12,7 @@ import { AreaC } from '@/components/charts';
 const TABS = ['agents', 'automations', 'workflow', 'approvals', 'history', 'sources'] as const;
 
 export function AIModule() {
-  const { s, set, toast } = useStore();
+  const { s, set, toast, log } = useStore();
   const [tab, setTab] = useTab(TABS, 'agents');
   const [agent, setAgent] = useState<Agent | null>(null);
   const [auto, setAuto] = useState<Automation | null>(null);
@@ -67,8 +67,8 @@ export function AIModule() {
               <div className="font-medium">{a.title}</div><p className="text-xs text-mute">{a.detail}</p>
               {a.state === 'pending' ? (
                 <div className="flex gap-2 pt-1">
-                  <Btn variant="primary" size="sm" onClick={() => { set('approvals', (l) => l.map((x) => (x.id === a.id ? { ...x, state: 'approved' } : x))); toast('Approved (simulated – nothing was executed)'); }}><CheckI size={13} />Approve</Btn>
-                  <Btn variant="danger" size="sm" onClick={() => { set('approvals', (l) => l.map((x) => (x.id === a.id ? { ...x, state: 'rejected' } : x))); toast('Rejected', 'warn'); }}><X size={13} />Reject</Btn>
+                  <Btn variant="primary" size="sm" onClick={() => { set('approvals', (l) => l.map((x) => (x.id === a.id ? { ...x, state: 'approved' } : x))); const link = { 'Marketing Agent': 'au4', 'Content Agent': 'au5', 'Finance Agent': 'au7' }[a.agent]; if (link) set('automations', (l) => l.map((x) => (x.id === link ? { ...x, status: x.status === 'Needs approval' ? 'Active' : x.status, lastRun: 'Just now', result: `Approved: ${a.title}`, history: [{ when: 'Just now', ok: true, note: `Approved (simulated): ${a.title}` }, ...x.history] } : x))); log(a.agent, `proposal approved by you: ${a.title} (simulated)`, 'success'); toast('Approved (simulated – nothing was executed)'); }}><CheckI size={13} />Approve</Btn>
+                  <Btn variant="danger" size="sm" onClick={() => { set('approvals', (l) => l.map((x) => (x.id === a.id ? { ...x, state: 'rejected' } : x))); log(a.agent, `proposal rejected by you: ${a.title}`, 'warning'); toast('Rejected', 'warn'); }}><X size={13} />Reject</Btn>
                 </div>
               ) : <Btn size="sm" variant="ghost" onClick={() => set('approvals', (l) => l.map((x) => (x.id === a.id ? { ...x, state: 'pending' } : x)))}>Undo</Btn>}
             </div>

@@ -2,26 +2,42 @@
 import { useMemo, useState } from 'react';
 import { AlertTriangle, Droplets, Gauge, Snowflake, Sparkles, Thermometer, Wind, Sun } from 'lucide-react';
 import { useTab } from '@/hooks/useTab';
-import { useDays } from '@/lib/store';
+import { useDays, useStore } from '@/lib/store';
+import { useLiveWeather, wmo, type LiveWeather, type LiveModel } from '@/lib/openmeteo';
 import { AreaC, BarC, ComboC, EnsembleChart, LineC } from '@/components/charts';
-import { Badge, Btn, DataTable, DemoBadge, Kpi, PageHeader, Panel, Progress, Segment, Select, StatusBadge, Tabs, Toggle } from '@/components/ui';
+import { Badge, Btn, DataTable, DemoBadge, Kpi, PageHeader, Panel, Progress, Segment, Select, Skeleton, StatusBadge, Tabs, Toggle } from '@/components/ui';
 import { ALERTS, LOCATIONS, MODELS, MODEL_COLORS, RECORDS, SNOW_STATIONS, climateMonthly, ensemble, forecast10, hourly24, modelRuns, snowDepth, stationNow, verification, type Loc } from '@/data/demo/weather';
 import { cn } from '@/lib/utils';
 
+const MODEL_LIST_LIVE: LiveModel[] = ['ECMWF', 'GFS', 'ICON'];
+function liveRuns(l: LiveWeather, v: 'temp' | 'precip') {
+  return Array.from({ length: 10 }, (_, i) => {
+    const vals = MODEL_LIST_LIVE.map((m) => l.models[m][v][i]);
+    const lo = Math.min(...vals), hi = Math.max(...vals);
+    const row: Record<string, number | string> = { d: `D+${i}`, lo: +lo.toFixed(1), spread: +(hi - lo).toFixed(1) };
+    MODEL_LIST_LIVE.forEach((m, k) => (row[m] = vals[k]));
+    row.agree = Math.max(20, Math.round(100 - (hi - lo) * (v === 'temp' ? 11 : 9)));
+    return row;
+  });
+}
 const TABS = ['live', 'forecast', 'models', 'ensemble', 'radar', 'snow', 'climate', 'alerts', 'archive'] as const;
 
 export function WeatherModule() {
   const [tab, setTab] = useTab(TABS, 'live');
   const [loc, setLoc] = useState<Loc>('Rečica ob Savinji');
+  const lw = useLiveWeather(loc);
+  const live = lw.status === 'live' ? lw.data : null;
+  const simulatedTabs = ['radar', 'snow', 'climate', 'alerts', 'archive'];
   return (
     <div>
       <PageHeader title="Weather Intelligence" sub="Station, forecast models, ensembles and verification for the Savinja valley and Golte."
-        actions={<><DemoBadge label="SIMULATED WEATHER DATA" /><Select value={loc} onChange={(v) => setLoc(v as Loc)} options={LOCATIONS} label="Location" /></>} />
+        actions={<>{simulatedTabs.includes(tab) ? <DemoBadge label="SIMULATED WEATHER DATA" /> : lw.status === 'live' ? <Badge tone="success" dot>LIVE · Open-Meteo · {new Date(lw.data.fetchedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</Badge> : lw.status === 'loading' ? <Badge tone="accent">Loading Open-Meteo…</Badge> : <><DemoBadge label="SIMULATED – Open-Meteo unavailable" /><Btn size="sm" variant="outline" onClick={lw.retry} title={lw.error}>Retry</Btn></>}<Select value={loc} onChange={(v) => setLoc(v as Loc)} options={LOCATIONS} label="Location" /></>} />
       <Tabs value={tab} onChange={setTab} className="mb-4" tabs={[{ id: 'live', label: 'Live Station' }, { id: 'forecast', label: 'Local Forecast' }, { id: 'models', label: 'Model Center' }, { id: 'ensemble', label: 'Ensemble' }, { id: 'radar', label: 'Radar & Satellite' }, { id: 'snow', label: 'Snow Intelligence' }, { id: 'climate', label: 'Climate Data' }, { id: 'alerts', label: 'Weather Alerts', count: 2 }, { id: 'archive', label: 'Archive' }]} />
-      {tab === 'live' && <Live loc={loc} />}
-      {tab === 'forecast' && <Forecast loc={loc} />}
-      {tab === 'models' && <Models loc={loc} />}
-      {tab === 'ensemble' && <Ensemble loc={loc} />}
+      {tab === 'live' && <Live loc={loc} live={live} />}
+      {tab === 'forecast' && <Forecast loc={loc} live={live} />}
+      {tab === 'models' && <Models loc={loc} live={live} />}
+      {tab === 'ensemble' && <Ensemble loc={loc} live={live} />}
+      {lw.status === 'error' && ['live', 'forecast', 'models', 'ensemble'].includes(tab) && <p className="mt-3 text-xs text-warning">Could not reach Open-Meteo ({lw.error}). Showing simulated values instead.</p>}
       {tab === 'radar' && <Radar />}
       {tab === 'snow' && <Snow />}
       {tab === 'climate' && <Climate />}
@@ -31,78 +47,90 @@ export function WeatherModule() {
   );
 }
 
-function Live({ loc }: { loc: Loc }) {
-  const n = stationNow(loc); const h = useMemo(() => hourly24(loc), [loc]); const [m, setM] = useState<'temp' | 'wind' | 'rain'>('temp');
+function Live({ loc, live }: { loc: Loc; live: LiveWeather | null }) {
+  const sim = stationNow(loc);
+  const n = live ? { ...sim, temp: live.current.temp, feels: live.current.feels, hum: live.current.hum, pressure: live.current.pressure, wind: live.current.wind, windDir: live.current.windDir, gust: Math.max(live.current.gust, ...live.hourly.map((x) => x.gust)), rain24: +live.hourly.reduce((a, x) => a + x.rain, 0).toFixed(1), dew: null as number | null } : { ...sim, dew: sim.dew as number | null };
+  const simH = useMemo(() => hourly24(loc), [loc]); const h = live ? live.hourly : simH; const [m, setM] = useState<'temp' | 'wind' | 'rain'>('temp');
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-6 gap-3">
         <Kpi label="Temperature" value={`${n.temp.toFixed(1)}°C`} sub={`Feels ${n.feels.toFixed(1)}°`} />
-        <Kpi label="Humidity" value={`${n.hum}%`} sub={`Dew ${n.dew.toFixed(1)}°`} />
+        <Kpi label="Humidity" value={`${n.hum}%`} sub={n.dew === null ? 'relative' : `Dew ${n.dew.toFixed(1)}°`} />
         <Kpi label="Pressure" value={`${n.pressure}`} sub="hPa · steady" />
         <Kpi label="Wind" value={`${n.wind}`} sub={`km/h ${n.windDir}`} />
         <Kpi label="Gust (24h max)" value={`${n.gust}`} sub="km/h" tone="warning" />
         <Kpi label="Rain 24h" value={`${n.rain24}`} sub="mm" />
       </div>
-      <Panel title={`${loc} · last 24 h`} sub={loc === 'Rečica ob Savinji' ? 'Station IREICA1 (simulated)' : 'Interpolated (simulated)'} demo actions={<Segment value={m} onChange={setM} options={[{ id: 'temp', label: 'Temp' }, { id: 'wind', label: 'Wind' }, { id: 'rain', label: 'Rain' }]} />}>
+      <Panel title={`${loc} · last 24 h`} sub={live ? 'Model analysis at this location. Station IREICA1 feed is not connected.' : loc === 'Rečica ob Savinji' ? 'Station IREICA1 (simulated)' : 'Interpolated (simulated)'} demo={!live} actions={<Segment value={m} onChange={setM} options={[{ id: 'temp', label: 'Temp' }, { id: 'wind', label: 'Wind' }, { id: 'rain', label: 'Rain' }]} />}>
         {m === 'temp' && <AreaC data={h} x="h" series={[{ key: 'temp', name: 'Temperature °C' }]} height={240} unit="°C" xInterval={3} />}
         {m === 'wind' && <LineC data={h} x="h" series={[{ key: 'wind', name: 'Wind km/h', color: '#28B985' }, { key: 'gust', name: 'Gust km/h', color: '#E5A33B' }]} height={240} legend xInterval={3} />}
         {m === 'rain' && <BarC data={h} x="h" series={[{ key: 'rain', name: 'Rain mm', color: '#35A7E8' }]} height={240} />}
       </Panel>
-      <Panel title="All locations" demo><DataTable searchable={false} rows={LOCATIONS.map((l) => ({ id: l, loc: l, ...stationNow(l) }))} cols={[{ key: 'loc', label: 'Location' }, { key: 'alt', label: 'Altitude m', align: 'right' }, { key: 'temp', label: 'Temp °C', align: 'right', render: (r) => r.temp.toFixed(1) }, { key: 'hum', label: 'Hum %', align: 'right' }, { key: 'wind', label: 'Wind km/h', align: 'right' }, { key: 'rain24', label: 'Rain 24h', align: 'right' }]} /></Panel>
+      <Panel title="All locations (simulated)" demo><DataTable searchable={false} rows={LOCATIONS.map((l) => ({ id: l, loc: l, ...stationNow(l) }))} cols={[{ key: 'loc', label: 'Location' }, { key: 'alt', label: 'Altitude m', align: 'right' }, { key: 'temp', label: 'Temp °C', align: 'right', render: (r) => r.temp.toFixed(1) }, { key: 'hum', label: 'Hum %', align: 'right' }, { key: 'wind', label: 'Wind km/h', align: 'right' }, { key: 'rain24', label: 'Rain 24h', align: 'right' }]} /></Panel>
     </div>
   );
 }
 
-function Forecast({ loc }: { loc: Loc }) {
-  const f = forecast10(loc); const h = hourly24(loc);
+function Forecast({ loc, live }: { loc: Loc; live: LiveWeather | null }) {
+  const f = live ? live.daily.map((d) => ({ ...d, cond: wmo(d.code) })) : forecast10(loc); const h = live ? live.hourly : hourly24(loc);
   const icon = (c: string) => (/snow/i.test(c) ? <Snowflake size={16} className="text-accent" /> : /rain/i.test(c) ? <Droplets size={16} className="text-accent" /> : /clear/i.test(c) ? <Sun size={16} className="text-warning" /> : <Gauge size={16} className="text-mute" />);
   return (
     <div className="space-y-3">
-      <Panel title="10-day forecast" demo bodyClass="!p-0 overflow-x-auto">
-        <div className="grid grid-cols-10 min-w-[760px]">{f.map((d, i) => <div key={i} className="p-3 border-r border-line/60 last:border-0 text-center space-y-1.5"><div className="text-xs text-dim">{d.day}</div><div className="flex justify-center">{icon(d.cond)}</div><div className="text-sm font-semibold num">{d.hi}°</div><div className="text-xs text-dim num">{d.lo}°</div><div className="text-2xs text-accent num">{d.precip} mm</div><Progress value={d.prob} /></div>)}</div>
+      <Panel title="10-day forecast" demo={!live} bodyClass="!p-0 overflow-x-auto">
+        <div className="grid min-w-[760px]" style={{ gridTemplateColumns: `repeat(${f.length}, minmax(0, 1fr))` }}>{f.map((d, i) => <div key={i} className="p-3 border-r border-line/60 last:border-0 text-center space-y-1.5"><div className="text-xs text-dim">{d.day}</div><div className="flex justify-center">{icon(d.cond)}</div><div className="text-sm font-semibold num">{d.hi}°</div><div className="text-xs text-dim num">{d.lo}°</div><div className="text-2xs text-accent num">{d.precip} mm</div><Progress value={d.prob} /></div>)}</div>
       </Panel>
       <div className="grid lg:grid-cols-2 gap-3">
-        <Panel title="Hourly temperature" demo><AreaC data={h} x="h" series={[{ key: 'temp', name: '°C' }]} height={200} xInterval={3} /></Panel>
-        <Panel title="Daily precipitation" demo><BarC data={f.map((d) => ({ d: d.day + ' ' + (f.indexOf(d) + 1), precip: d.precip }))} x="d" series={[{ key: 'precip', name: 'mm' }]} height={200} /></Panel>
+        <Panel title={live ? 'Last 24 h temperature' : 'Hourly temperature'} demo={!live}><AreaC data={h} x="h" series={[{ key: 'temp', name: '°C' }]} height={200} xInterval={3} /></Panel>
+        <Panel title="Daily precipitation" demo={!live}><BarC data={f.map((d) => ({ d: d.day + ' ' + (f.indexOf(d) + 1), precip: d.precip }))} x="d" series={[{ key: 'precip', name: 'mm' }]} height={200} /></Panel>
       </div>
     </div>
   );
 }
 
-function Models({ loc }: { loc: Loc }) {
+function Models({ loc, live }: { loc: Loc; live: LiveWeather | null }) {
   const [v, setV] = useState<'temp' | 'precip'>('precip');
+  const names: readonly string[] = live ? MODEL_LIST_LIVE : MODELS;
   const [on, setOn] = useState<Record<string, boolean>>({ ECMWF: true, GFS: true, ICON: true, MTR: true });
-  const data = useMemo(() => modelRuns(loc, v), [loc, v]);
+  const data = useMemo(() => (live ? liveRuns(live, v) : modelRuns(loc, v)), [loc, v, live]);
   const ver = useMemo(() => verification(loc), [loc]);
   const agree = Math.round(data.reduce((a, r) => a + (r.agree as number), 0) / data.length);
   const worst = data.reduce((a, r) => ((r.spread as number) > (a.spread as number) ? r : a), data[0]);
-  const series = MODELS.filter((m) => on[m]).map((m) => ({ key: m, color: MODEL_COLORS[m] }));
+  const series = names.filter((m) => on[m]).map((m) => ({ key: m, color: MODEL_COLORS[m] }));
+  const totals = live ? MODEL_LIST_LIVE.map((m) => ({ m, p: live.models[m].precip.reduce((a, b) => a + b, 0), t: live.models[m].temp.reduce((a, b) => a + b, 0) / 10 })) : [];
+  const key = v === 'precip' ? 'p' : 't';
+  const hi = [...totals].sort((a, b) => b[key] - a[key])[0], lo = [...totals].sort((a, b) => a[key] - b[key])[0];
+  const best = [...ver.rows].sort((a, b) => a.mae - b.mae)[0];
   return (
     <div className="space-y-3">
       <div className="grid md:grid-cols-4 gap-3">
         <Kpi label="Model agreement (10 d)" value={`${agree}%`} tone={agree > 75 ? 'success' : agree > 55 ? 'warning' : 'critical'} sub={agree > 75 ? 'High confidence' : agree > 55 ? 'Medium – uncertainty' : 'Low confidence'} />
         <Kpi label="Largest spread" value={`${worst.spread}${v === 'temp' ? '°C' : ' mm'}`} sub={`at ${worst.d}`} />
-        <Kpi label="Best 7d MAE" value={[...ver.rows].sort((a, b) => a.mae - b.mae)[0].model} sub={`${[...ver.rows].sort((a, b) => a.mae - b.mae)[0].mae} °C`} />
-        <Kpi label="Run" value="12 UTC" sub="simulated · updated 14:05" />
+        {live ? <Kpi label="Models compared" value="3" sub="ECMWF IFS · GFS · ICON (live)" /> : <Kpi label="Best 7d MAE" value={best.model} sub={`${best.mae} °C`} />}
+        <Kpi label="Updated" value={live ? new Date(live.fetchedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '12 UTC'} sub={live ? 'cached 10 min · Open-Meteo' : 'simulated'} />
       </div>
-      <Panel title="Model Comparison Engine" sub="Forecast by model with min–max range" demo actions={<><Segment value={v} onChange={setV} options={[{ id: 'precip', label: 'Precipitation' }, { id: 'temp', label: 'Temperature' }]} /></>}>
-        <div className="flex gap-3 flex-wrap mb-2">{MODELS.map((m) => <label key={m} className="flex items-center gap-1.5 text-sm cursor-pointer"><Toggle on={on[m]} onChange={(b) => setOn((s) => ({ ...s, [m]: b }))} label={`Show ${m}`} /><span className="w-2 h-2 rounded-full" style={{ background: MODEL_COLORS[m] }} />{m}</label>)}</div>
+      <Panel title="Model Comparison Engine" sub={live ? 'Daily mean temperature / total precipitation by model. MTR is not available from Open-Meteo.' : 'Forecast by model with min–max range'} demo={!live} actions={<Segment value={v} onChange={setV} options={[{ id: 'precip', label: 'Precipitation' }, { id: 'temp', label: 'Temperature' }]} />}>
+        <div className="flex gap-3 flex-wrap mb-2">{names.map((m) => <label key={m} className="flex items-center gap-1.5 text-sm cursor-pointer"><Toggle on={on[m]} onChange={(b) => setOn((s) => ({ ...s, [m]: b }))} label={`Show ${m}`} /><span className="w-2 h-2 rounded-full" style={{ background: MODEL_COLORS[m] }} />{m}</label>)}</div>
         <LineC data={data} x="d" series={series} height={260} unit={v === 'temp' ? '°C' : ' mm'} legend />
         <div className="mt-3"><div className="label mb-1">Spread (max − min)</div><BarC data={data} x="d" series={[{ key: 'spread', name: 'Spread', color: '#E5A33B' }]} height={90} /></div>
       </Panel>
       <div className="grid lg:grid-cols-3 gap-3">
-        <Panel title="Agreement by lead time" demo>
+        <Panel title="Agreement by lead time" demo={!live}>
           <div className="space-y-1.5">{data.map((r) => <div key={r.d as string} className="flex items-center gap-2 text-xs"><span className="w-9 text-dim">{r.d}</span><div className="flex-1"><Progress value={r.agree as number} tone={(r.agree as number) > 75 ? 'success' : (r.agree as number) > 55 ? 'warning' : 'critical'} /></div><span className="w-8 text-right num">{r.agree}%</span></div>)}</div>
         </Panel>
-        <Panel title="AI interpretation" className="lg:col-span-2" demo actions={<Badge tone="accent"><Sparkles size={10} />Weather Intelligence Agent</Badge>}>
+        <Panel title={live ? 'Model summary' : 'AI interpretation'} className="lg:col-span-2" demo={!live} actions={<Badge tone="accent"><Sparkles size={10} />{live ? 'Computed from model output' : 'Weather Intelligence Agent'}</Badge>}>
           <div className="space-y-2 text-sm">
-            <p>For <b>{loc}</b>, ECMWF and ICON cluster together through {worst.d}, while GFS runs {v === 'precip' ? 'drier' : 'warmer'} and MTR is the outlier from D+4. Agreement falls below 60% at <b>{worst.d}</b>.</p>
-            <p className="text-mute">Likely cause: different timing of the Atlantic front. Treat the {v === 'precip' ? 'precipitation amount' : 'temperature'} as uncertain beyond D+3 and wait for the 12 UTC run before publishing.</p>
-            <div className="flex gap-2 pt-1"><Badge tone={agree > 75 ? 'success' : 'warning'} dot>Uncertainty: {agree > 75 ? 'Low' : agree > 55 ? 'Medium' : 'High'}</Badge><Badge>Simulated reasoning</Badge></div>
+            {live && hi && lo ? <>
+              <p>For <b>{loc}</b> over the next 10 days <b>{hi.m}</b> is the {v === 'precip' ? 'wettest' : 'warmest'} ({v === 'precip' ? `${hi.p.toFixed(1)} mm` : `${hi.t.toFixed(1)}°C mean`}) and <b>{lo.m}</b> the {v === 'precip' ? 'driest' : 'coolest'} ({v === 'precip' ? `${lo.p.toFixed(1)} mm` : `${lo.t.toFixed(1)}°C mean`}). Models disagree most at <b>{worst.d}</b> (spread {worst.spread}{v === 'temp' ? '°C' : ' mm'}, agreement {worst.agree}%).</p>
+              <p className="text-mute">Rule-based summary, not an AI model. Treat {v === 'precip' ? 'precipitation amounts' : 'temperatures'} as uncertain where agreement falls below 60%.</p>
+            </> : <>
+              <p>For <b>{loc}</b>, ECMWF and ICON cluster together through {worst.d}, while GFS runs {v === 'precip' ? 'drier' : 'warmer'} and MTR is the outlier from D+4. Agreement falls below 60% at <b>{worst.d}</b>.</p>
+              <p className="text-mute">Likely cause: different timing of the Atlantic front. Treat the {v === 'precip' ? 'precipitation amount' : 'temperature'} as uncertain beyond D+3 and wait for the 12 UTC run before publishing.</p>
+            </>}
+            <div className="flex gap-2 pt-1"><Badge tone={agree > 75 ? 'success' : 'warning'} dot>Uncertainty: {agree > 75 ? 'Low' : agree > 55 ? 'Medium' : 'High'}</Badge>{!live && <Badge>Simulated reasoning</Badge>}</div>
           </div>
         </Panel>
       </div>
-      <Panel title="Forecast Verification" sub="Past forecasts vs. observations (last 30 days)" demo>
+      <Panel title="Forecast Verification" sub="Needs an archive of past forecasts and station observations – not connected yet" demo>
         <div className="grid lg:grid-cols-2 gap-4">
           <DataTable searchable={false} rows={ver.rows.map((r) => ({ ...r, id: r.model }))} cols={[{ key: 'model', label: 'Model', render: (r) => <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: MODEL_COLORS[r.model] }} />{r.model}</span> }, { key: 'mae', label: 'MAE °C', align: 'right' }, { key: 'bias', label: 'Bias °C', align: 'right' }, { key: 'precipHit', label: 'Precip hit %', align: 'right' }, { key: 'n', label: 'N', align: 'right' }]} initialSort={{ key: 'mae', dir: 1 }} />
           <div><div className="label mb-1">Absolute error over time (°C)</div><LineC data={ver.over} x="d" series={MODELS.map((m) => ({ key: m, color: MODEL_COLORS[m] }))} height={170} legend /></div>
@@ -112,15 +140,20 @@ function Models({ loc }: { loc: Loc }) {
   );
 }
 
-function Ensemble({ loc }: { loc: Loc }) {
-  const d = useMemo(() => ensemble(loc), [loc]);
+function Ensemble({ loc, live }: { loc: Loc; live: LiveWeather | null }) {
+  const sim = useMemo(() => ensemble(loc), [loc]);
+  const useLive = !!live && live.ensemble.length > 8;
+  const d = useLive ? live!.ensemble : sim;
+  const members = useLive ? Object.keys(d[0]).filter((k) => /^m\d+$/.test(k)).length : 12;
+  const at = (i: number) => d[Math.min(i, d.length - 1)];
+  const sp = (i: number) => (((at(i).p90 as number) - (at(i).p10 as number))).toFixed(1);
   return (
     <div className="space-y-3">
-      <Panel title="Ensemble temperature plume (12 members)" sub="Thin lines = members · bold = mean · dashed = P10/P90" demo><EnsembleChart data={d} members={12} height={280} /></Panel>
+      <Panel title={`Ensemble temperature plume (${members} members)`} sub={useLive ? 'ECMWF IFS ensemble · daily mean 2 m temperature · thin = members, bold = mean, dashed = P10/P90' : 'Thin lines = members · bold = mean · dashed = P10/P90'} demo={!useLive}><EnsembleChart data={d} members={members} height={280} /></Panel>
       <div className="grid md:grid-cols-3 gap-3">
-        <Kpi label="Mean D+7" value={`${d[7].mean}°C`} sub={`P10 ${d[7].p10}° · P90 ${d[7].p90}°`} />
-        <Kpi label="Spread D+7" value={`${(((d[7].p90 as number) - (d[7].p10 as number))).toFixed(1)}°C`} sub="P90 − P10" tone="warning" />
-        <Kpi label="Spread D+14" value={`${(((d[14].p90 as number) - (d[14].p10 as number))).toFixed(1)}°C`} sub="Confidence decays with lead time" tone="critical" />
+        <Kpi label="Mean D+7" value={`${at(7).mean}°C`} sub={`P10 ${at(7).p10}° · P90 ${at(7).p90}°`} />
+        <Kpi label="Spread D+7" value={`${sp(7)}°C`} sub="P90 − P10" tone="warning" />
+        <Kpi label={`Spread D+${Math.min(14, d.length - 1)}`} value={`${sp(14)}°C`} sub="Confidence decays with lead time" tone="critical" />
       </div>
     </div>
   );
@@ -167,6 +200,7 @@ function Climate() {
 }
 
 function Alerts() {
+  const { s, addTask, toast } = useStore();
   const [ack, setAck] = useState<string[]>([]);
   return (
     <div className="space-y-3">
@@ -174,7 +208,7 @@ function Alerts() {
         <div key={a.id} className={cn('panel p-3.5 flex gap-3 items-start', a.level === 'Yellow' && 'border-warning/40')}>
           <AlertTriangle size={18} className={a.level === 'Yellow' ? 'text-warning' : 'text-success'} />
           <div className="flex-1"><div className="flex gap-2 items-center flex-wrap"><b>{a.type}</b><Badge tone={a.level === 'Yellow' ? 'warning' : 'success'}>{a.level}</Badge><span className="text-xs text-dim">{a.area}</span></div><p className="text-sm text-mute mt-0.5">{a.text}</p><p className="text-xs text-dim mt-1">{a.from} → {a.to} · Source: ARSO (simulated)</p></div>
-          {a.level !== 'Green' && <Btn size="sm" variant="outline" disabled={ack.includes(a.id)} onClick={() => setAck([...ack, a.id])}>{ack.includes(a.id) ? 'Acknowledged' : 'Acknowledge'}</Btn>}
+          {a.level !== 'Green' && <div className="flex gap-1.5 flex-wrap justify-end"><Btn size="sm" variant="outline" disabled={ack.includes(a.id)} onClick={() => setAck([...ack, a.id])}>{ack.includes(a.id) ? 'Acknowledged' : 'Acknowledge'}</Btn><Btn size="sm" variant="outline" disabled={s.tasks.some((t) => t.title === `Publish update: ${a.type} warning`)} onClick={() => { addTask({ title: `Publish update: ${a.type} warning`, projectId: 'p-meteorec', priority: 'P1', dueIn: 1, tags: ['weather', 'alert'] }, { silent: true }); toast('Task created in Meteorec.si'); }}>{s.tasks.some((t) => t.title === `Publish update: ${a.type} warning`) ? 'Task exists' : '→ Task'}</Btn></div>}
         </div>
       ))}
       <p className="text-xs text-dim">Alerts are demo content; Personal OS does not read real ARSO warnings in this prototype.</p>

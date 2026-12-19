@@ -73,7 +73,7 @@ function Calendar() {
   );
 }
 function Studio() {
-  const { s, set, toast } = useStore();
+  const { s, set, toast, addTask } = useStore();
   return (
     <div className="space-y-3">
       <Panel title="AI Content Opportunity Engine" sub="Links weather events, seasonality, search interest and existing articles" demo actions={<Badge tone="accent"><Sparkles size={10} />Content Agent (simulated)</Badge>}>
@@ -83,7 +83,7 @@ function Studio() {
               <div className="w-12 h-12 shrink-0 rounded-lg bg-accent/12 border border-accent/30 flex flex-col items-center justify-center"><span className="text-base font-semibold num leading-none">{c.score}</span><span className="text-[9px] text-dim">score</span></div>
               <div className="flex-1 min-w-0"><div className="flex gap-2 items-center flex-wrap"><Badge tone={c.type === 'Update' ? 'warning' : 'accent'}>{c.type}</Badge><b className="text-sm">{c.title}</b></div>
                 <div className="label mt-2 mb-1">Why this recommendation</div><ul className="text-sm text-mute space-y-0.5">{c.reason.map((r) => <li key={r}>• {r}</li>)}</ul><div className="text-xs text-success mt-1.5">Est. impact: {c.est}</div></div>
-              <div className="shrink-0 flex md:flex-col gap-2">{c.saved ? <Badge tone="success"><CheckCircle2 size={11} />In calendar</Badge> : <Btn variant="outline" size="sm" onClick={() => { set('contentIdeas', (l) => l.map((x) => (x.id === c.id ? { ...x, saved: true } : x))); set('calItems', (l) => [...l, { id: uid('cc'), title: c.title.replace(/^(New|Update): /, ''), dayIn: 6, status: 'Idea' }]); toast('Saved to Content Calendar'); }}><CalendarPlus size={13} />Save to calendar</Btn>}
+              <div className="shrink-0 flex md:flex-col gap-2">{c.saved ? <Badge tone="success"><CheckCircle2 size={11} />In calendar</Badge> : <Btn variant="outline" size="sm" onClick={() => { set('contentIdeas', (l) => l.map((x) => (x.id === c.id ? { ...x, saved: true } : x))); set('calItems', (l) => [...l, { id: uid('cc'), title: c.title.replace(/^(New|Update): /, ''), dayIn: 6, status: 'Idea' }]); addTask({ title: `Write: ${c.title.replace(/^(New article|New|Update): /, '')}`, projectId: 'p-meteorec', priority: c.score > 85 ? 'P1' : 'P2', dueIn: 5, tags: ['content', 'from-engine'] }, { silent: true }); toast('Saved to Content Calendar + task created in Meteorec.si'); }}><CalendarPlus size={13} />Save to calendar + task</Btn>}
                 <Btn variant="ghost" size="sm" onClick={() => set('contentIdeas', (l) => l.filter((x) => x.id !== c.id))}>Dismiss</Btn></div>
             </div>
           ))}

@@ -8,6 +8,8 @@ import { useStore } from '@/lib/store';
 import { Btn, DemoBadge, Segment, Skeleton } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { AIPanel } from '@/components/ai/AIPanel';
+import { useSync } from '@/hooks/useSync';
+import { useWeatherSignals } from '@/hooks/useWeatherSignals';
 import { CommandPalette } from './CommandPalette';
 import { NotificationCenter } from './NotificationCenter';
 import type { RangeKey } from '@/types';
@@ -96,6 +98,8 @@ function MobileNav({ drawer, close }: { drawer: boolean; close: () => void }) {
 export function AppShell({ children }: { children: ReactNode }) {
   const { s, set, setPalette, ready } = useStore();
   const [menu, setMenu] = useState(false);
+  useWeatherSignals();
+  useSync();
   const path = usePathname();
   useEffect(() => { setMenu(false); }, [path]);
   useEffect(() => {

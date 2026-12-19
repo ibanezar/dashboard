@@ -1,6 +1,6 @@
 # Personal OS – high-fidelity prototip
 
-Osebni Command Center (vmesnik v angleščini). **Samo prototip**: vsi podatki so simulirani in označeni z »DEMO DATA« / »SIMULATED«. Ni pravih API-jev, avtentikacije, baze ali dejanskih AI akcij. Asistent odgovarja iz skriptiranih odgovorov.
+Osebni Command Center (vmesnik v angleščini). **Prototip z dvema pravima povezavama**: vreme (Open-Meteo, brez ključa) in shranjevanje (Supabase, neobvezno). Vse ostalo je simulirano in označeno z »DEMO DATA« / »SIMULATED«. Ni drugih API-jev ali dejanskih AI akcij; asistent odgovarja iz skriptiranih odgovorov.
 
 ## Zagon
 
@@ -32,3 +32,9 @@ Za GitHub Pages podmapo: `NEXT_PUBLIC_BASE_PATH=/dashboard/personal-os npm run b
 | `types/` | skupni TypeScript tipi |
 
 Opombe: aktivni zavihek je v URL (`?tab=…`), zato so povezave globoke. Namesto shadcn/ui so lastne ui komponente v `components/ui` (enak princip, brez generatorja). Alias `@` je nastavljen v `next.config.mjs`.
+
+## Povezave (faza 2)
+
+- **Open-Meteo**: Weather (Live, Forecast, Models, Ensemble) in Overview berejo prave modelske podatke (ECMWF IFS, GFS, ICON; ensemble ECMWF). Ob napaki (npr. dnevna omejitev) se prikažejo simulirani podatki z oznako. Postaja IREICA1, ARSO, radar, MTR, sneg in verifikacija ostanejo simulirani. Rezultati se predpomnijo 10 min.
+- **Supabase**: Data Center → Supabase → Configure. Zaženi `supabase/schema.sql`, vnesi URL in *anon* ključ ter se prijavi. Sinhronizirajo se naloge, projekti, ideje, avtomatizacije, odobritve, vsebinski koledar, TCG, seznami, navade, widgeti, aktivnost in obvestila. Varnost: RLS (vsak uporabnik samo svoje vrstice). Ključa `service_role` nikoli ne vnašaj. Geslo se ne shrani.
+- **Med moduli**: vremenski signali ustvarijo obvestila, predlog vsebine in zapis v Weather Alert avtomatizaciji; predlog vsebine → koledar + naloga; opozorilo/obvestilo → naloga; odobritev → avtomatizacija + aktivnost; dokončana naloga → aktivnost; napredek projekta se računa iz nalog.
