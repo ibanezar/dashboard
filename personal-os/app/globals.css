@@ -1,0 +1,22 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: dark; }
+html, body { background: #0B0F14; color: #E8EDF3; }
+body { font-family: Inter, system-ui, sans-serif; font-size: 13.5px; -webkit-font-smoothing: antialiased; font-feature-settings: 'cv11', 'ss01', 'tnum'; }
+* { scrollbar-width: thin; scrollbar-color: #2b3747 transparent; }
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-thumb { background: #2b3747; border-radius: 8px; }
+.num { font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid #35A7E8; outline-offset: 1px; }
+input, select, textarea { color-scheme: dark; }
+.recharts-tooltip-wrapper { outline: none; }
+@layer components {
+  .panel { @apply bg-surface border border-line rounded-lg; }
+  .panel-h { @apply flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-line; }
+  .input { @apply bg-bg border border-line rounded-md px-2.5 h-8 text-sm text-fg placeholder:text-dim focus:border-accent outline-none w-full; }
+  .label { @apply text-2xs uppercase tracking-wider text-dim font-medium; }
+  .th { @apply text-2xs uppercase tracking-wider text-dim font-medium text-left px-3 py-2 whitespace-nowrap select-none; }
+  .td { @apply px-3 py-2 border-t border-line/70 whitespace-nowrap; }
+}
