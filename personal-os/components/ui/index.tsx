@@ -20,11 +20,11 @@ export const statusTone = (s: string): Tone => {
 };
 export const StatusBadge = ({ s }: { s: string }) => <Badge tone={statusTone(s)} dot>{s}</Badge>;
 export const DemoBadge = ({ label = 'DEMO DATA', className }: { label?: string; className?: string }) => (
-  <span className={cn('inline-flex items-center h-[18px] px-1.5 rounded border border-warning/40 bg-warning/10 text-warning text-[9.5px] font-semibold tracking-wider', className)} title="All values on this screen are simulated">{label}</span>
+  <span className={cn('inline-flex items-center h-[18px] px-1.5 rounded-full border border-warning/30 bg-warning/[.08] text-warning/90 text-[9px] font-semibold tracking-[.1em]', className)} title="All values on this screen are simulated">{label}</span>
 );
 
 export function Btn({ variant = 'ghost', size = 'md', className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'ghost' | 'outline' | 'danger'; size?: 'sm' | 'md' | 'icon' }) {
-  const v = { primary: 'bg-accent text-bg hover:bg-accent/85 font-medium', ghost: 'text-mute hover:text-fg hover:bg-elevated', outline: 'border border-line text-fg hover:bg-elevated', danger: 'text-critical hover:bg-critical/10 border border-critical/30' }[variant];
+  const v = { primary: 'bg-gradient-to-b from-[#4BB5F0] to-[#2E98D8] text-[#06222F] hover:brightness-110 font-semibold shadow-[0_1px_0_rgba(255,255,255,.25)_inset,0_4px_14px_-4px_rgba(53,167,232,.6)]', ghost: 'text-mute hover:text-fg hover:bg-elevated', outline: 'border border-line text-fg hover:bg-elevated', danger: 'text-critical hover:bg-critical/10 border border-critical/30' }[variant];
   const z = { sm: 'h-7 px-2 text-xs', md: 'h-8 px-3 text-sm', icon: 'h-8 w-8 justify-center' }[size];
   return <button {...p} className={cn('inline-flex items-center gap-1.5 rounded-md transition-colors disabled:opacity-40 disabled:pointer-events-none whitespace-nowrap', v, z, className)} />;
 }
@@ -50,10 +50,10 @@ export function Kpi({ label, value, delta, sub, tone, spark, invert, onClick }: 
   const good = delta === undefined ? undefined : invert ? delta <= 0 : delta >= 0;
   const Tag = onClick ? 'button' : 'div';
   return (
-    <Tag onClick={onClick} className={cn('panel px-3.5 py-3 text-left min-w-0 flex flex-col gap-1', onClick && 'hover:border-accent/50 transition-colors')}>
+    <Tag onClick={onClick} style={{ ['--k' as string]: tone === 'critical' ? '#E05252' : tone === 'warning' ? '#E5A33B' : tone === 'success' ? '#28B985' : delta !== undefined ? (good ? '#28B985' : '#E05252') : '#35A7E8' }} className={cn('panel kpi px-3.5 py-3 text-left min-w-0 flex flex-col gap-1', onClick && 'hover:border-accent/50 cursor-pointer')}>
       <span className="label truncate">{label}</span>
       <div className="flex items-end justify-between gap-2">
-        <span className={cn('text-[22px] leading-7 font-semibold num tracking-tight', tone && toneText[tone])}>{value}</span>
+        <span className={cn('text-[24px] leading-8 font-semibold num tracking-tight', tone && toneText[tone])}>{value}</span>
         {spark && <div className="w-16 h-7 shrink-0">{spark}</div>}
       </div>
       <div className="flex items-center gap-1.5 text-xs">

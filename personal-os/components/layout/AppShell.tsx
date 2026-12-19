@@ -22,13 +22,13 @@ function Sidebar() {
   return (
     <aside className={cn('hidden lg:flex flex-col shrink-0 border-r border-line bg-surface/60 transition-[width] duration-200', s.collapsed ? 'w-[56px]' : 'w-[232px]')} aria-label="Main navigation">
       <div className="h-12 flex items-center gap-2 px-3 border-b border-line">
-        <div className="w-7 h-7 rounded-md bg-accent/15 border border-accent/40 flex items-center justify-center text-accent text-xs font-bold shrink-0">OS</div>
+        <div className="w-7 h-7 rounded-lg logo-mark border border-accent/40 flex items-center justify-center text-accent text-xs font-bold shrink-0">OS</div>
         {!s.collapsed && <div className="leading-tight"><div className="text-sm font-semibold">Personal OS</div><div className="text-2xs text-dim">Command Center</div></div>}
       </div>
       <nav className="flex-1 overflow-y-auto py-2 px-1.5 space-y-0.5">
         {NAV.map((n) => (
           <Link key={n.id} href={n.href} title={s.collapsed ? n.label : undefined} aria-current={active.id === n.id ? 'page' : undefined}
-            className={cn('flex items-center gap-2.5 h-9 px-2.5 rounded-md text-sm transition-colors', active.id === n.id ? 'bg-accent/12 text-fg' : 'text-mute hover:text-fg hover:bg-elevated/70')}>
+            className={cn('flex items-center gap-2.5 h-9 px-2.5 rounded-lg text-sm transition-colors', active.id === n.id ? 'nav-active text-fg font-medium' : 'text-mute hover:text-fg hover:bg-elevated/70')}>
             <n.icon size={16} className={active.id === n.id ? 'text-accent' : ''} />{!s.collapsed && <span className="truncate">{n.label}</span>}
           </Link>
         ))}

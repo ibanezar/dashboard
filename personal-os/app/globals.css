@@ -4,7 +4,9 @@
 
 :root { color-scheme: dark; }
 html, body { background: #0B0F14; color: #E8EDF3; }
-body { font-family: Inter, system-ui, sans-serif; font-size: 13.5px; -webkit-font-smoothing: antialiased; font-feature-settings: 'cv11', 'ss01', 'tnum'; }
+body { background-image: radial-gradient(900px 480px at 85% -8%, rgba(53,167,232,.10), transparent 60%), radial-gradient(700px 420px at -5% 105%, rgba(40,185,133,.06), transparent 60%); background-attachment: fixed; }
+::selection { background: rgba(53,167,232,.35); }
+body { font-family: 'Inter Variable', Inter, system-ui, sans-serif; font-size: 13.5px; -webkit-font-smoothing: antialiased; font-feature-settings: 'cv11', 'ss01', 'tnum'; }
 * { scrollbar-width: thin; scrollbar-color: #2b3747 transparent; }
 *::-webkit-scrollbar { width: 8px; height: 8px; }
 *::-webkit-scrollbar-thumb { background: #2b3747; border-radius: 8px; }
@@ -13,10 +15,37 @@ body { font-family: Inter, system-ui, sans-serif; font-size: 13.5px; -webkit-fon
 input, select, textarea { color-scheme: dark; }
 .recharts-tooltip-wrapper { outline: none; }
 @layer components {
-  .panel { @apply bg-surface border border-line rounded-lg; }
-  .panel-h { @apply flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-line; }
+  .panel { @apply border border-line rounded-xl; background: linear-gradient(180deg, rgba(27,35,46,.92), rgba(19,25,33,.92)); box-shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 1px 2px rgba(0,0,0,.35), 0 8px 24px -12px rgba(0,0,0,.5); transition: border-color .2s, box-shadow .2s, transform .2s; animation: rise .45s cubic-bezier(.2,.7,.2,1) both; }
+  .panel:hover { border-color: #324357; }
+  .panel-h { @apply flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-line/80; background: linear-gradient(180deg, rgba(255,255,255,.025), transparent); border-radius: 12px 12px 0 0; }
   .input { @apply bg-bg border border-line rounded-md px-2.5 h-8 text-sm text-fg placeholder:text-dim focus:border-accent outline-none w-full; }
-  .label { @apply text-2xs uppercase tracking-wider text-dim font-medium; }
+  .label { @apply text-2xs uppercase text-dim font-medium; letter-spacing: .08em; }
   .th { @apply text-2xs uppercase tracking-wider text-dim font-medium text-left px-3 py-2 whitespace-nowrap select-none; }
   .td { @apply px-3 py-2 border-t border-line/70 whitespace-nowrap; }
 }
+
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+main section.panel:nth-child(2) { animation-delay: .04s; } main section.panel:nth-child(3) { animation-delay: .08s; } main section.panel:nth-child(4) { animation-delay: .12s; } main section.panel:nth-child(5) { animation-delay: .16s; } main section.panel:nth-child(n+6) { animation-delay: .2s; }
+@media (prefers-reduced-motion: reduce) { .panel { animation: none; } }
+
+/* KPI kartice: accent črta zgoraj + rahel sij */
+.kpi { position: relative; overflow: hidden; }
+.kpi::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: linear-gradient(90deg, var(--k, #35A7E8), transparent 70%); opacity: .85; }
+.kpi::after { content: ''; position: absolute; right: -30px; top: -30px; width: 110px; height: 110px; background: radial-gradient(circle, var(--k, #35A7E8), transparent 70%); opacity: .08; pointer-events: none; }
+.kpi:hover { transform: translateY(-1px); }
+.hero-temp { background: linear-gradient(180deg, #fff, #9fd6f6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* grafi: sij črt */
+.recharts-area-curve, .recharts-line-curve { filter: drop-shadow(0 2px 6px rgba(53,167,232,.35)); }
+.recharts-cartesian-grid line { stroke-dasharray: 2 4; opacity: .55; }
+.recharts-default-tooltip { backdrop-filter: blur(6px); box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+
+/* navigacija */
+.nav-active { position: relative; background: linear-gradient(90deg, rgba(53,167,232,.18), rgba(53,167,232,.04)); box-shadow: inset 0 0 0 1px rgba(53,167,232,.18); }
+.nav-active::before { content: ''; position: absolute; left: -6px; top: 8px; bottom: 8px; width: 3px; border-radius: 3px; background: #35A7E8; box-shadow: 0 0 10px #35A7E8; }
+.logo-mark { background: linear-gradient(135deg, rgba(53,167,232,.35), rgba(40,185,133,.2)); box-shadow: 0 0 18px -4px rgba(53,167,232,.6), inset 0 1px 0 rgba(255,255,255,.15); }
+
+/* tabele in zavihki */
+tbody tr { transition: background .12s; } tbody tr:hover { background: rgba(53,167,232,.05); }
+button, a { -webkit-tap-highlight-color: transparent; }
+.input:focus { box-shadow: 0 0 0 3px rgba(53,167,232,.15); }

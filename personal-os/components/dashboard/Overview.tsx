@@ -70,7 +70,7 @@ export function Overview() {
     briefing: () => <Briefing />,
     weather: () => (
       <div className="space-y-2">
-        <div className="flex items-end justify-between"><div><div className="text-3xl font-semibold num tracking-tight">{st.temp.toFixed(1)}°</div><div className="text-xs text-mute">{S ? '' : `Feels ${st.feels.toFixed(1)}° · `}Humidity {st.hum}%</div></div>
+        <div className="flex items-end justify-between"><div><div className="text-[40px] leading-none font-semibold num tracking-tight hero-temp">{st.temp.toFixed(1)}°</div><div className="text-xs text-mute">{S ? '' : `Feels ${st.feels.toFixed(1)}° · `}Humidity {st.hum}%</div></div>
           <div className="text-right text-xs text-mute space-y-0.5"><div className="flex items-center gap-1 justify-end"><Wind size={12} />{st.wind} km/h {st.windDir}</div><div>Gust {st.gust} km/h</div><div>{st.pressure} hPa</div></div></div>
         <AreaC data={hrs} x="h" series={[{ key: 'temp', name: 'Temp', color: '#35A7E8' }]} height={96} unit="°C" xInterval={5} />
         {S ? <div className="flex items-center gap-1.5 text-xs text-success"><span className="w-1.5 h-1.5 rounded-full bg-success" />Live · station IREICA1{S.ageMin > 30 ? ` (data ${S.ageMin} min old)` : ''}</div> : live ? <div className="flex items-center gap-1.5 text-xs text-success"><span className="w-1.5 h-1.5 rounded-full bg-success" />Live · Open-Meteo model analysis (station unavailable)</div> : <div className="flex items-center gap-1.5 text-xs text-dim">Simulated weather</div>}
