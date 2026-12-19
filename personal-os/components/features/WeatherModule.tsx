@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { AlertTriangle, Droplets, Gauge, Snowflake, Sparkles, Thermometer, Wind, Sun } from 'lucide-react';
 import { useTab } from '@/hooks/useTab';
 import { useDays, useStore } from '@/lib/store';
+import { useStation, type StationData } from '@/lib/station';
 import { useLiveWeather, wmo, type LiveWeather, type LiveModel } from '@/lib/openmeteo';
 import { AreaC, BarC, ComboC, EnsembleChart, LineC } from '@/components/charts';
 import { Badge, Btn, DataTable, DemoBadge, Kpi, PageHeader, Panel, Progress, Segment, Select, Skeleton, StatusBadge, Tabs, Toggle } from '@/components/ui';
@@ -27,13 +28,15 @@ export function WeatherModule() {
   const [loc, setLoc] = useState<Loc>('Rečica ob Savinji');
   const lw = useLiveWeather(loc);
   const live = lw.status === 'live' ? lw.data : null;
+  const stn = useStation(loc === 'Rečica ob Savinji');
+  const station = stn.status === 'live' ? stn.data : null;
   const simulatedTabs = ['radar', 'snow', 'climate', 'alerts', 'archive'];
   return (
     <div>
       <PageHeader title="Weather Intelligence" sub="Station, forecast models, ensembles and verification for the Savinja valley and Golte."
-        actions={<>{simulatedTabs.includes(tab) ? <DemoBadge label="SIMULATED WEATHER DATA" /> : lw.status === 'live' ? <Badge tone="success" dot>LIVE · Open-Meteo · {new Date(lw.data.fetchedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</Badge> : lw.status === 'loading' ? <Badge tone="accent">Loading Open-Meteo…</Badge> : <><DemoBadge label="SIMULATED – Open-Meteo unavailable" /><Btn size="sm" variant="outline" onClick={lw.retry} title={lw.error}>Retry</Btn></>}<Select value={loc} onChange={(v) => setLoc(v as Loc)} options={LOCATIONS} label="Location" /></>} />
+        actions={<>{simulatedTabs.includes(tab) ? <DemoBadge label="SIMULATED WEATHER DATA" /> : tab === 'live' && station ? <Badge tone={station.now.ageMin > 30 ? 'warning' : 'success'} dot>LIVE · station IREICA1 · {new Date(station.now.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}{station.now.ageMin > 30 ? ` (${station.now.ageMin} min old)` : ''}</Badge> : lw.status === 'live' ? <Badge tone="success" dot>LIVE · Open-Meteo · {new Date(lw.data.fetchedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</Badge> : lw.status === 'loading' ? <Badge tone="accent">Loading Open-Meteo…</Badge> : <><DemoBadge label="SIMULATED – Open-Meteo unavailable" /><Btn size="sm" variant="outline" onClick={lw.retry} title={lw.error}>Retry</Btn></>}<Select value={loc} onChange={(v) => setLoc(v as Loc)} options={LOCATIONS} label="Location" /></>} />
       <Tabs value={tab} onChange={setTab} className="mb-4" tabs={[{ id: 'live', label: 'Live Station' }, { id: 'forecast', label: 'Local Forecast' }, { id: 'models', label: 'Model Center' }, { id: 'ensemble', label: 'Ensemble' }, { id: 'radar', label: 'Radar & Satellite' }, { id: 'snow', label: 'Snow Intelligence' }, { id: 'climate', label: 'Climate Data' }, { id: 'alerts', label: 'Weather Alerts', count: 2 }, { id: 'archive', label: 'Archive' }]} />
-      {tab === 'live' && <Live loc={loc} live={live} />}
+      {tab === 'live' && <Live loc={loc} live={live} station={station} stnErr={stn.status === 'error' ? stn.error : null} />}
       {tab === 'forecast' && <Forecast loc={loc} live={live} />}
       {tab === 'models' && <Models loc={loc} live={live} />}
       {tab === 'ensemble' && <Ensemble loc={loc} live={live} />}
@@ -47,21 +50,23 @@ export function WeatherModule() {
   );
 }
 
-function Live({ loc, live }: { loc: Loc; live: LiveWeather | null }) {
+function Live({ loc, live, station, stnErr }: { loc: Loc; live: LiveWeather | null; station: StationData | null; stnErr: string | null }) {
   const sim = stationNow(loc);
-  const n = live ? { ...sim, temp: live.current.temp, feels: live.current.feels, hum: live.current.hum, pressure: live.current.pressure, wind: live.current.wind, windDir: live.current.windDir, gust: Math.max(live.current.gust, ...live.hourly.map((x) => x.gust)), rain24: +live.hourly.reduce((a, x) => a + x.rain, 0).toFixed(1), dew: null as number | null } : { ...sim, dew: sim.dew as number | null };
-  const simH = useMemo(() => hourly24(loc), [loc]); const h = live ? live.hourly : simH; const [m, setM] = useState<'temp' | 'wind' | 'rain'>('temp');
+  const base = live ? { ...sim, temp: live.current.temp, feels: live.current.feels, hum: live.current.hum, pressure: live.current.pressure, wind: live.current.wind, windDir: live.current.windDir, gust: Math.max(live.current.gust, ...live.hourly.map((x) => x.gust)), rain24: +live.hourly.reduce((a, x) => a + x.rain, 0).toFixed(1), dew: null as number | null } : { ...sim, dew: sim.dew as number | null };
+  const S = station?.now;
+  const n = S ? { ...base, temp: S.temp, hum: S.hum, pressure: S.pressure, wind: S.wind, windDir: S.dir, gust: Math.max(S.gust, ...(station!.hourly.map((x) => x.gust))), rain24: S.rainToday, dew: S.dew } : base;
+  const simH = useMemo(() => hourly24(loc), [loc]); const h = station && station.hourly.length ? station.hourly : live ? live.hourly : simH; const [m, setM] = useState<'temp' | 'wind' | 'rain'>('temp');
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-6 gap-3">
-        <Kpi label="Temperature" value={`${n.temp.toFixed(1)}°C`} sub={`Feels ${n.feels.toFixed(1)}°`} />
+        <Kpi label="Temperature" value={`${n.temp.toFixed(1)}°C`} sub={S && !live ? 'outdoor sensor' : `Feels ${n.feels.toFixed(1)}° (model)`} />
         <Kpi label="Humidity" value={`${n.hum}%`} sub={n.dew === null ? 'relative' : `Dew ${n.dew.toFixed(1)}°`} />
         <Kpi label="Pressure" value={`${n.pressure}`} sub="hPa · steady" />
         <Kpi label="Wind" value={`${n.wind}`} sub={`km/h ${n.windDir}`} />
         <Kpi label="Gust (24h max)" value={`${n.gust}`} sub="km/h" tone="warning" />
-        <Kpi label="Rain 24h" value={`${n.rain24}`} sub="mm" />
+        <Kpi label={S ? 'Rain today' : 'Rain 24h'} value={`${n.rain24}`} sub="mm" />
       </div>
-      <Panel title={`${loc} · last 24 h`} sub={live ? 'Model analysis at this location. Station IREICA1 feed is not connected.' : loc === 'Rečica ob Savinji' ? 'Station IREICA1 (simulated)' : 'Interpolated (simulated)'} demo={!live} actions={<Segment value={m} onChange={setM} options={[{ id: 'temp', label: 'Temp' }, { id: 'wind', label: 'Wind' }, { id: 'rain', label: 'Rain' }]} />}>
+      <Panel title={`${loc} · last 24 h`} sub={station ? `Station IREICA1 (outdoor sensors)${station.hourly.length ? '' : ' · hourly history unavailable, chart shows model'}` : live ? (stnErr ? `Model analysis. Station IREICA1 unavailable: ${stnErr}` : 'Model analysis at this location (station only for Rečica ob Savinji).') : loc === 'Rečica ob Savinji' ? 'Station IREICA1 (simulated)' : 'Interpolated (simulated)'} demo={!live && !station} actions={<Segment value={m} onChange={setM} options={[{ id: 'temp', label: 'Temp' }, { id: 'wind', label: 'Wind' }, { id: 'rain', label: 'Rain' }]} />}>
         {m === 'temp' && <AreaC data={h} x="h" series={[{ key: 'temp', name: 'Temperature °C' }]} height={240} unit="°C" xInterval={3} />}
         {m === 'wind' && <LineC data={h} x="h" series={[{ key: 'wind', name: 'Wind km/h', color: '#28B985' }, { key: 'gust', name: 'Gust km/h', color: '#E5A33B' }]} height={240} legend xInterval={3} />}
         {m === 'rain' && <BarC data={h} x="h" series={[{ key: 'rain', name: 'Rain mm', color: '#35A7E8' }]} height={240} />}

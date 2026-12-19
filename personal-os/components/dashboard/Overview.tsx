@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, CalendarClock, CloudSun, FolderKanban, Lightbulb, ListChecks, Plus, RefreshCw, SlidersHorizontal, Sparkles, Wind, Zap } from 'lucide-react';
 import { ago, projectProgress, useDays, useStore, WIDGETS, type WidgetId } from '@/lib/store';
 import { useLiveWeather } from '@/lib/openmeteo';
+import { useStation } from '@/lib/station';
 import { Badge, Btn, Check, Drawer, DemoBadge, EmptyState, Kpi, Panel, Progress, Skeleton, StatusBadge, Toggle, useFakeLoad, KV } from '@/components/ui';
 import { AreaC, BarC, Spark } from '@/components/charts';
 import { EVENTS } from '@/data/demo/notifications';
@@ -29,6 +30,8 @@ export function Overview() {
   const { s, set, today, toast, setNotifOpen, moveTask } = useStore();
   const lw = useLiveWeather('Rečica ob Savinji');
   const live = lw.status === 'live' ? lw.data : null;
+  const stn = useStation();
+  const S = stn.status === 'live' ? stn.data.now : null;
   const days = useDays();
   const loading = useFakeLoad(`${s.seed}-${s.range}`, 600);
   const [custom, setCustom] = useState(false);
@@ -40,7 +43,8 @@ export function Overview() {
   const simHrs = useMemo(() => hourly24('Rečica ob Savinji'), []);
   const hrs = live ? live.hourly : simHrs;
   const sim = stationNow('Rečica ob Savinji');
-  const st = live ? { ...sim, temp: live.current.temp, feels: live.current.feels, hum: live.current.hum, wind: live.current.wind, windDir: live.current.windDir, gust: live.current.gust, pressure: live.current.pressure } : sim;
+  const base = live ? { ...sim, temp: live.current.temp, feels: live.current.feels, hum: live.current.hum, wind: live.current.wind, windDir: live.current.windDir, gust: live.current.gust, pressure: live.current.pressure } : sim;
+  const st = S ? { ...base, temp: S.temp, hum: S.hum, wind: S.wind, windDir: S.dir, gust: S.gust, pressure: S.pressure } : base;
 
   const spend = sum(meta.map((r) => r.spend)), rev = sum(meta.map((r) => r.revenue));
   const half = Math.floor(meta.length / 2);
@@ -62,10 +66,10 @@ export function Overview() {
     briefing: () => <Briefing />,
     weather: () => (
       <div className="space-y-2">
-        <div className="flex items-end justify-between"><div><div className="text-3xl font-semibold num tracking-tight">{st.temp.toFixed(1)}°</div><div className="text-xs text-mute">Feels {st.feels.toFixed(1)}° · Humidity {st.hum}%</div></div>
+        <div className="flex items-end justify-between"><div><div className="text-3xl font-semibold num tracking-tight">{st.temp.toFixed(1)}°</div><div className="text-xs text-mute">{S ? '' : `Feels ${st.feels.toFixed(1)}° · `}Humidity {st.hum}%</div></div>
           <div className="text-right text-xs text-mute space-y-0.5"><div className="flex items-center gap-1 justify-end"><Wind size={12} />{st.wind} km/h {st.windDir}</div><div>Gust {st.gust} km/h</div><div>{st.pressure} hPa</div></div></div>
         <AreaC data={hrs} x="h" series={[{ key: 'temp', name: 'Temp', color: '#35A7E8' }]} height={96} unit="°C" xInterval={5} />
-        {live ? <div className="flex items-center gap-1.5 text-xs text-success"><span className="w-1.5 h-1.5 rounded-full bg-success" />Live · Open-Meteo model analysis (station feed not connected)</div> : <div className="flex items-center gap-1.5 text-xs text-warning"><AlertTriangle size={12} />Yellow wind warning from 18:00 (simulated ARSO)</div>}
+        {S ? <div className="flex items-center gap-1.5 text-xs text-success"><span className="w-1.5 h-1.5 rounded-full bg-success" />Live · station IREICA1{S.ageMin > 30 ? ` (data ${S.ageMin} min old)` : ''}</div> : live ? <div className="flex items-center gap-1.5 text-xs text-success"><span className="w-1.5 h-1.5 rounded-full bg-success" />Live · Open-Meteo model analysis (station unavailable)</div> : <div className="flex items-center gap-1.5 text-xs text-warning"><AlertTriangle size={12} />Yellow wind warning from 18:00 (simulated ARSO)</div>}
       </div>
     ),
     business: () => (
@@ -159,7 +163,7 @@ export function Overview() {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-3">
         {order.filter((w) => w.visible).map((w) => (
           <div key={w.id} className={cn(META[w.id].span, 'min-w-0')} style={{ order: META[w.id].mobile }}>
-            <Panel title={META[w.id].title} demo={w.id !== 'quick' && w.id !== 'tasks' && w.id !== 'activity' && !(w.id === 'weather' && !!live)} className="h-full" onExpand={w.id === 'quick' ? undefined : () => setDetail(w.id)}>
+            <Panel title={META[w.id].title} demo={w.id !== 'quick' && w.id !== 'tasks' && w.id !== 'activity' && !(w.id === 'weather' && (!!live || !!S))} className="h-full" onExpand={w.id === 'quick' ? undefined : () => setDetail(w.id)}>
               {loading && w.id !== 'quick' ? <div className="space-y-2"><Skeleton className="h-5 w-1/2" /><Skeleton className="h-24" /><Skeleton className="h-4 w-2/3" /></div> : body[w.id]()}
             </Panel>
           </div>

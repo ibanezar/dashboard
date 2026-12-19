@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Plug } from 'lucide-react';
 import { useStore } from '@/lib/store';
 import { useLiveWeather } from '@/lib/openmeteo';
+import { useStation } from '@/lib/station';
 import { getSession, pull, push, signIn, signOut, signUp, SYNC_KEYS, useSyncStatus, setStatus } from '@/lib/supabase';
 import { Badge, Btn, DemoBadge, Drawer, Field, KV, PageHeader, Panel, Segment, StatusBadge } from '@/components/ui';
 import { INTEGRATIONS, type Integration, type IntStatus } from '@/data/demo/integrations';
@@ -11,6 +12,7 @@ export function DataCenterModule() {
   const { s, set, toast } = useStore();
   const [f, setF] = useState<'all' | IntStatus>('all'); const [sel, setSel] = useState<Integration | null>(null);
   const lw = useLiveWeather('Rečica ob Savinji');
+  const stn = useStation();
   const sync = useSyncStatus();
   const statusOf = (i: Integration): IntStatus => {
     if (i.id === 'weather') return lw.status === 'live' ? 'Connected' : 'Demo';
@@ -44,8 +46,8 @@ export function DataCenterModule() {
 
       <Drawer open={!!sel && sel.id === 'weather'} onClose={() => setSel(null)} title="Weather APIs · Open-Meteo" sub="Public API, no key needed">
         <StatusBadge s={lw.status === 'live' ? 'Connected' : 'Demo'} />
-        <div><KV k="Forecast" v="api.open-meteo.com" /><KV k="Ensemble" v="ensemble-api.open-meteo.com" /><KV k="Models" v="ECMWF IFS, GFS, ICON" /><KV k="Cache" v="10 min per location" /><KV k="Status" v={lw.status === 'live' ? 'OK' : lw.status === 'loading' ? 'Loading' : lw.error} /></div>
-        <div className="p-3 rounded-md border border-line text-xs text-mute space-y-1"><p>Used in: Weather (Live, Forecast, Models, Ensemble), Overview weather widget, and alert signals (notifications, content ideas, Weather Alert automation).</p><p>Not connected: station IREICA1, ARSO warnings, radar, MTR model, snow depth, forecast verification archive. Those parts stay simulated and are labelled.</p></div>
+        <div><KV k="Forecast" v="api.open-meteo.com" /><KV k="Ensemble" v="ensemble-api.open-meteo.com" /><KV k="Models" v="ECMWF IFS, GFS, ICON" /><KV k="Cache" v="10 min per location" /><KV k="Station IREICA1" v={stn.status === 'live' ? `OK · ${stn.data.now.ageMin} min old` : stn.status === 'error' ? stn.error : '…'} /><KV k="Station source" v="api.meteorec.si (outdoor only)" /><KV k="Status" v={lw.status === 'live' ? 'OK' : lw.status === 'loading' ? 'Loading' : lw.error} /></div>
+        <div className="p-3 rounded-md border border-line text-xs text-mute space-y-1"><p>Used in: Weather (Live, Forecast, Models, Ensemble), Overview weather widget, and alert signals (notifications, content ideas, Weather Alert automation).</p><p>Station IREICA1 is read through your worker api.meteorec.si (/current, /hourly): outdoor sensors only.</p><p>Not connected: ARSO warnings, radar, MTR model, snow depth, forecast verification archive. Those parts stay simulated and are labelled.</p></div>
         <Btn variant="outline" onClick={lw.retry}>Refresh now</Btn>
       </Drawer>
 

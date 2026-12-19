@@ -2,18 +2,23 @@
 import { useEffect } from 'react';
 import { useStore } from '@/lib/store';
 import { useLiveWeather, wmo } from '@/lib/openmeteo';
+import { useStation } from '@/lib/station';
 
 /** Poveže prave vremenske podatke z drugimi moduli: obvestila, predlog vsebine, avtomatizacija, activity feed.
  *  Vsak signal ima stabilen id (dan + vrsta), zato se ne podvaja. */
 export function useWeatherSignals() {
   const { ready, notify, log, set, today } = useStore();
   const lw = useLiveWeather('Rečica ob Savinji', ready);
+  const stn = useStation(ready);
+  const gust = stn.status === 'live' ? stn.data.now.gust : null;
+  const gustSrc = gust !== null ? 'Station IREICA1' : 'Live model analysis for Rečica ob Savinji (Open-Meteo)';
   const d0 = lw.status === 'live' ? lw.data : null;
   useEffect(() => {
     if (!ready || !d0) return;
     const d = d0; const day = today.toISOString().slice(0, 10);
     const found: string[] = [];
-    if (d.current.gust >= 60) { notify({ id: `sig-gust-${day}`, title: `Strong gusts: ${d.current.gust} km/h`, body: 'Live model analysis for Rečica ob Savinji (Open-Meteo).', tone: 'warning', module: 'Weather', href: '/weather/?tab=live' }); found.push('gusts'); }
+    const g = gust ?? d.current.gust;
+    if (g >= 60) { notify({ id: `sig-gust-${day}`, title: `Strong gusts: ${g} km/h`, body: gustSrc + '.', tone: 'warning', module: 'Weather', href: '/weather/?tab=live' }); found.push('gusts'); }
     const snow = d.daily.slice(0, 4).findIndex((x) => [71, 73, 75, 77, 85, 86].includes(x.code));
     if (snow >= 0) {
       const sd = d.daily[snow];
@@ -29,6 +34,6 @@ export function useWeatherSignals() {
       log('Weather Alert (live check)', `found: ${found.join(', ')}`, 'warning');
       set('automations', (l) => l.map((a) => (a.id === 'au2' ? { ...a, lastRun: 'Just now', result: `Live check: ${found.join(', ')}`, history: [{ when: 'Just now', ok: true, note: `Open-Meteo: ${found.join(', ')}` }, ...a.history] } : a)));
     }
-  }, [ready, d0, notify, log, set, today]);
+  }, [ready, d0, gust, gustSrc, notify, log, set, today]);
   return lw;
 }
