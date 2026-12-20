@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:cf": "next build && node scripts/csp.mjs",
     "start": "npx serve out",
     "typecheck": "tsc --noEmit"
   },

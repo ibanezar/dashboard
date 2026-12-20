@@ -92,7 +92,7 @@ export function GoogleForm() {
   const g = useGoogle();
   return (
     <div className="space-y-3">
-      <p className="text-sm text-mute">Sign-in runs in your browser through Google. Personal OS asks for <b>read-only</b> access to Calendar, Gmail and Search Console. Nothing is written, sent or stored on a server; the 1-hour access token stays in this browser.</p>
+      <p className="text-sm text-mute">Sign-in runs in your browser through Google. Personal OS asks for <b>read-only</b> access: Calendar events, Search Console, and Gmail <b>headers only</b> (sender, subject, date; never message bodies or attachments). Nothing is written or sent, and nothing is stored on a server. The 1-hour access token lives only in this tab&apos;s session storage and disappears when you close it.</p>
       <div className="panel p-3 space-y-1.5">
         {(Object.keys(LABEL) as GScope[]).map((k) => <div key={k} className="flex items-center justify-between text-sm"><span className="flex items-center gap-2">{k === 'calendar' ? <CalendarDays size={14} /> : k === 'gmail' ? <Inbox size={14} /> : <Search size={14} />}{LABEL[k]}</span><Badge tone={g.scopes.includes(k) ? 'success' : 'neutral'} dot>{g.scopes.includes(k) ? 'Allowed' : g.signedIn ? 'Not granted' : 'Not connected'}</Badge></div>)}
       </div>

@@ -2,11 +2,11 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
 /** Google prijava v brskalniku (Google Identity Services, token flow) + samo-za-branje API-ji.
- *  Client ID je javen (viden tudi v index.html); client secret se ne uporablja. Žeton velja 1 uro in ostane v tem brskalniku. */
+ *  Client ID je javen (viden tudi v index.html); client secret se ne uporablja. Žeton velja 1 uro in je samo v sessionStorage (izgine ob zaprtju zavihka). */
 export const CLIENT_ID = '22339493050-kef1vuaiv2u0tt5iqk5ov5mgc5lo75jo.apps.googleusercontent.com';
 export const SCOPES = {
   calendar: 'https://www.googleapis.com/auth/calendar.readonly',
-  gmail: 'https://www.googleapis.com/auth/gmail.readonly',
+  gmail: 'https://www.googleapis.com/auth/gmail.metadata', // samo glave (pošiljatelj, zadeva, datum); brez vsebine in prilog
   gsc: 'https://www.googleapis.com/auth/webmasters.readonly',
 } as const;
 export type GScope = keyof typeof SCOPES;
@@ -14,8 +14,8 @@ const KEY = 'personal-os:gtok';
 interface Tok { token: string; exp: number; scopes: GScope[] }
 
 let tok: Tok | null = null; const subs = new Set<() => void>(); let loaded = false;
-function load() { if (loaded || typeof window === 'undefined') return; loaded = true; try { const t = JSON.parse(localStorage.getItem(KEY) || 'null') as Tok | null; if (t && t.exp > Date.now() + 30e3) tok = t; else localStorage.removeItem(KEY); } catch { /* */ } }
-function setTok(t: Tok | null) { tok = t; try { if (t) localStorage.setItem(KEY, JSON.stringify(t)); else localStorage.removeItem(KEY); } catch { /* */ } subs.forEach((f) => f()); }
+function load() { if (loaded || typeof window === 'undefined') return; loaded = true; try { const t = JSON.parse(sessionStorage.getItem(KEY) || 'null') as Tok | null; if (t && t.exp > Date.now() + 30e3) tok = t; else sessionStorage.removeItem(KEY); } catch { /* */ } }
+function setTok(t: Tok | null) { tok = t; try { if (t) sessionStorage.setItem(KEY, JSON.stringify(t)); else sessionStorage.removeItem(KEY); } catch { /* */ } subs.forEach((f) => f()); }
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 const snap = () => { load(); return tok; };
 
@@ -106,7 +106,7 @@ export const senderName = (f: string) => (f.match(/^\s*"?([^"<]+?)"?\s*</)?.[1] 
 export async function loadInbox(): Promise<Inbox> {
   const [lab, list] = await Promise.all([
     gfetch<{ messagesUnread?: number }>('https://gmail.googleapis.com/gmail/v1/users/me/labels/INBOX'),
-    gfetch<{ messages?: { id: string }[] }>('https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=6&q=' + encodeURIComponent('is:unread in:inbox category:primary')),
+    gfetch<{ messages?: { id: string }[] }>('https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=6&labelIds=INBOX&labelIds=UNREAD&labelIds=CATEGORY_PERSONAL'),
   ]);
   const items = await Promise.all((list.messages ?? []).map(async (m) => {
     const j = await gfetch<any>(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date`);

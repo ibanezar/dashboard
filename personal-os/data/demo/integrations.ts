@@ -8,7 +8,7 @@ export const INTEGRATIONS: Integration[] = [
   { id: 'gsc', name: 'Google Search Console', desc: 'Real clicks, impressions, CTR, position, top queries and pages for meteorec.si (read-only).', status: 'Demo', lastSync: 'Simulated – 1 h ago', categories: ['Queries', 'Pages', 'Indexation'] },
   { id: 'supabase', name: 'Supabase', desc: 'Database, users and file storage (planned backend).', status: 'Not connected', lastSync: 'Never', categories: ['Database', 'Auth', 'Storage'] },
   { id: 'calendar', name: 'Calendar', desc: 'Google Calendar events for the next 14 days (read-only).', status: 'Demo', lastSync: 'Simulated – 10 min ago', categories: ['Events', 'Reminders'] },
-  { id: 'email', name: 'Email', desc: 'Gmail unread count and latest primary messages (read-only).', status: 'Not connected', lastSync: 'Never', categories: ['Threads', 'Labels'] },
+  { id: 'email', name: 'Email', desc: 'Gmail unread count and latest primary headers: sender and subject only (read-only).', status: 'Not connected', lastSync: 'Never', categories: ['Threads', 'Labels'] },
   { id: 'tcg', name: 'TCG Market Data', desc: 'Cardmarket prices via pokemontcg.io and YGOPRODeck; refresh in Hobbies → TCG.', status: 'Demo', lastSync: 'Simulated – 6 h ago', categories: ['Prices', 'Sales'] },
   { id: 'files', name: 'File Storage', desc: 'Photos, documents and backups.', status: 'Not connected', lastSync: 'Never', categories: ['Photos', 'Documents', 'Backups'] },
 ];
