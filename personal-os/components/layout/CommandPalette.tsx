@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, CornerDownLeft, FileText, ListChecks, Plus, RefreshCw, Search, Sparkles, Zap } from 'lucide-react';
+import { ArrowRight, CornerDownLeft, FileText, ListChecks, Lock, Plus, RefreshCw, Search, Sparkles, Zap } from 'lucide-react';
+import { useLock } from '@/components/layout/Gate';
 import { NAV } from '@/lib/nav';
 import { useStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
@@ -10,7 +11,7 @@ import { keywords } from '@/data/demo/meteorec';
 interface Item { id: string; label: string; group: string; hint?: string; icon: typeof Search; run: () => void }
 
 export function CommandPalette() {
-  const { palette, setPalette, s, set, resetDemo, toast } = useStore();
+  const { palette, setPalette, s, set, resetDemo, toast } = useStore(); const lock = useLock();
   const router = useRouter();
   const [q, setQ] = useState('');
   const [i, setI] = useState(0);
@@ -25,6 +26,7 @@ export function CommandPalette() {
     { id: 'a-proj', label: 'New project…', group: 'Actions', icon: Plus, run: () => go('/projects/?new=project') },
     { id: 'a-idea', label: 'Capture idea', group: 'Actions', icon: Plus, run: () => go('/projects/?tab=ideas') },
     { id: 'a-approve', label: 'Review pending approvals', group: 'Actions', icon: Zap, run: () => go('/ai-intelligence/?tab=approvals') },
+    { id: 'a-lock', label: 'Lock Personal OS', group: 'Actions', icon: Lock, run: () => { setPalette(false); lock(); } },
     { id: 'a-reset', label: 'Reset demo data', group: 'Actions', icon: RefreshCw, run: () => { setPalette(false); resetDemo(); } },
     { id: 'a-demo', label: 'About this prototype', group: 'Actions', icon: FileText, run: () => { setPalette(false); toast('All data is simulated. No APIs, accounts or AI actions are connected.', 'warn'); } },
     ...s.tasks.map((t) => ({ id: t.id, label: t.title, group: 'Tasks', hint: t.status, icon: ListChecks, run: () => go('/projects/?tab=table') })),

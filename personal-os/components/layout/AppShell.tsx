@@ -2,7 +2,8 @@
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Bell, ChevronsLeft, ChevronsRight, Command, Menu, MoreHorizontal, Search, Sparkles, X } from 'lucide-react';
+import { Bell, ChevronsLeft, ChevronsRight, Command, Lock, Menu, MoreHorizontal, Search, Sparkles, X } from 'lucide-react';
+import { useLock } from '@/components/layout/Gate';
 import { NAV, MOBILE_PRIMARY } from '@/lib/nav';
 import { useStore } from '@/lib/store';
 import { Btn, DemoBadge, Segment, Skeleton } from '@/components/ui';
@@ -42,7 +43,7 @@ function Sidebar() {
 
 function Topbar({ onMenu }: { onMenu: () => void }) {
   const { s, set, setPalette, setNotifOpen, notifOpen } = useStore();
-  const active = useActive();
+  const active = useActive(); const lock = useLock();
   const unread = s.notifications.filter((n) => !n.read).length;
   return (
     <header className="h-12 shrink-0 border-b border-line flex items-center gap-2 px-3 sm:px-4 bg-bg/90 backdrop-blur sticky top-0 z-30">
@@ -62,7 +63,7 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
         <NotificationCenter />
       </div>
       <Btn size="sm" variant={s.aiOpen ? 'primary' : 'outline'} onClick={() => set('aiOpen', !s.aiOpen)} aria-pressed={s.aiOpen}><Sparkles size={13} /><span className="hidden sm:inline">Assistant</span></Btn>
-      <div className="w-7 h-7 rounded-full bg-elevated border border-line flex items-center justify-center text-xs font-semibold text-mute" title="Profile (demo user)">FE</div>
+      <button onClick={lock} className="w-7 h-7 rounded-full bg-elevated border border-line flex items-center justify-center text-mute hover:text-fg hover:border-accent/50" title="Lock Personal OS" aria-label="Lock Personal OS"><Lock size={13} /></button>
     </header>
   );
 }

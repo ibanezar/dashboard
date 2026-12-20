@@ -42,7 +42,7 @@ export async function requestToken(): Promise<void> {
   await gis();
   return new Promise((resolve, reject) => {
     const client = (window as any).google.accounts.oauth2.initTokenClient({
-      client_id: CLIENT_ID, scope: Object.values(SCOPES).join(' '), include_granted_scopes: true,
+      client_id: CLIENT_ID, scope: ['openid', 'https://www.googleapis.com/auth/userinfo.email', ...Object.values(SCOPES)].join(' '), include_granted_scopes: true,
       callback: (r: any) => {
         if (r.error) return reject(new Error(r.error_description || r.error));
         const granted = String(r.scope || '').split(' ');

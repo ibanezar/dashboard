@@ -59,3 +59,9 @@ Opombe: aktivni zavihek je v URL (`?tab=…`), zato so povezave globoke. Namesto
 - Pravice: `calendar.readonly`, `gmail.readonly`, `webmasters.readonly`. Nič se ne piše ali pošilja.
 - **Koledar** (Personal Life → Today), **Gmail** neprebrano (isti zavihek), **Search Console** za meteorec.si (Meteorec → SEO Analytics in widget na Overview).
 - Povezava: Data Center → Calendar / Email / Search Console → Connect Google. Izvor `https://ibanezar.github.io` mora biti med Authorised JavaScript origins.
+
+## Faza 6: zaklep aplikacije
+
+- Ob odprtju aplikacija zahteva prijavo z Google računom lastnika (`lib/gate.ts`, `components/layout/Gate.tsx`). Do prijave se ne naloži noben podatek ali API klic.
+- V kodi je samo soljen SHA-256 e-naslova, ne e-naslov. Odobritev velja 14 dni v tem brskalniku; gumb s ključavnico v zgornji vrstici (ali ukaz »Lock Personal OS«) zaklene takoj in prekliče Google žeton.
+- To je zaklep vmesnika, ne varovanje datotek: datoteke na GitHub Pages so javne. Podatki so zaščiteni z Google (Test users) in Supabase (RLS, izklopljena registracija). Pravo zaščito daje Cloudflare Access.
