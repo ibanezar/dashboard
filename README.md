@@ -22,7 +22,3 @@ Enkratna nastavitev (približno 5 minut):
 5. Kopiraj **Client ID** (konča se z `.apps.googleusercontent.com`) v `CONFIG.googleClientId` v `index.html`.
 
 Na strani klikneš **Poveži Gmail**. Dostop (samo branje) velja eno uro, potem klikneš znova. Za službeni Google Workspace račun mora tovrstne aplikacije dovoliti skrbnik domene.
-
-## Personal OS (prototip)
-
-V mapi [`personal-os/`](personal-os/) je ločen Next.js prototip »Personal OS« (10 sekcij, simulirani podatki). Obstoječi `index.html` ostane nespremenjen. Navodila: `personal-os/README.md`.
