@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react';
 
 /** Minimalen Supabase odjemalec prek REST (brez supabase-js). Anon ključ je javen; varnost zagotavlja RLS (supabase/schema.sql). */
-export const SYNC_KEYS = ['tasks', 'projects', 'ideas', 'automations', 'approvals', 'contentIdeas', 'calItems', 'tcg', 'shopping', 'habits', 'today', 'widgets', 'activity', 'notifications'] as const;
+export const SYNC_KEYS = ['tasks', 'projects', 'ideas', 'automations', 'approvals', 'contentIdeas', 'calItems', 'tcg', 'shopping', 'habits', 'today', 'widgets', 'activity', 'notifications', 'prefs'] as const;
 export type SyncKey = (typeof SYNC_KEYS)[number];
 interface Session { access: string; refresh: string; uid: string; email: string; url: string }
 const SK = 'personal-os:sb-session';

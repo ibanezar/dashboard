@@ -47,3 +47,8 @@ Opombe: aktivni zavihek je v URL (`?tab=…`), zato so povezave globoke. Namesto
 - **Kripto** prek CoinGecko (`lib/crypto.ts`), ob napaki simulirani podatki.
 - ECB tečajev ni: strežnik ne vrača CORS glav, zato jih brskalnik ne more prebrati.
 - Notranje meritve hiše so namenoma izpuščene.
+
+## Faza 4: iNaturalist in vožnja v službo
+
+- **iNaturalist** (`lib/inat.ts`): zadnja opažanja uporabnika v Hobbies → Photography & Nature. Uporabniško ime se vnese v aplikaciji in shrani v brskalnik.
+- **Vožnja** Rečica ob Savinji → Zgornji Brnik (`lib/commute.ts`, `CommuteCard.tsx`): najhitrejša pot (OSRM, brez prometa), vreme na treh točkah poti ob odhodu (privzeto 6:00–6:20, vsak dan), povratna pot in ocena tveganja poledice. Zavihek Commute v Personal Life in widget na Overview.

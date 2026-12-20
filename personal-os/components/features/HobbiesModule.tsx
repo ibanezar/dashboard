@@ -1,4 +1,5 @@
 'use client';
+import { cleanUser, useObs } from '@/lib/inat';
 import { useState } from 'react';
 import { Camera, Plus } from 'lucide-react';
 import { useTab } from '@/hooks/useTab';
@@ -63,11 +64,34 @@ function Tcg() {
     </div>
   );
 }
+function Inat() {
+  const { s, set } = useStore(); const [draft, setDraft] = useState(s.prefs.inatUser); const o = useObs(s.prefs.inatUser);
+  return (
+    <Panel title="iNaturalist · latest observations" sub={s.prefs.inatUser ? `@${cleanUser(s.prefs.inatUser)}` : 'Enter your iNaturalist username'} demo={false}
+      actions={o.status === 'live' ? <Badge tone="success" dot>LIVE · iNaturalist</Badge> : o.status === 'loading' ? <Badge tone="accent">Loading…</Badge> : undefined}>
+      <div className="flex gap-2 mb-3 max-w-md"><input className="input" placeholder="username (e.g. from inaturalist.org/people/…)" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && set('prefs', (p) => ({ ...p, inatUser: cleanUser(draft) }))} /><Btn variant="primary" size="sm" onClick={() => set('prefs', (p) => ({ ...p, inatUser: cleanUser(draft) }))}>Show</Btn></div>
+      {o.status === 'idle' && <p className="text-sm text-dim">No username set yet. Observations are public; nothing is stored except the username, in this browser.</p>}
+      {o.status === 'error' && <div className="text-sm text-warning flex items-center gap-2">Could not load observations ({o.error}).<Btn size="sm" variant="outline" onClick={o.retry}>Retry</Btn></div>}
+      {o.status === 'live' && o.data && (o.data.length === 0 ? <p className="text-sm text-dim">No observations found for this user.</p> : (
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+          {o.data.map((x) => (
+            <a key={x.id} href={x.url} target="_blank" rel="noreferrer noopener" className="panel overflow-hidden group block">
+              <div className="aspect-[4/3] bg-elevated">{/* eslint-disable-next-line @next/next/no-img-element */}{x.photo ? <img src={x.photo} alt={x.name} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" /> : <div className="w-full h-full flex items-center justify-center text-dim text-xs">No photo</div>}</div>
+              <div className="p-2"><div className="text-sm font-medium truncate">{x.name}</div><div className="text-2xs text-dim italic truncate">{x.sci}</div><div className="text-2xs text-mute truncate">{x.date}{x.place ? ` · ${x.place}` : ''}</div>{x.grade === 'research' && <Badge tone="success" className="mt-1">Research grade</Badge>}</div>
+            </a>
+          ))}
+        </div>
+      ))}
+      <p className="text-2xs text-dim mt-3">Source: iNaturalist (observations are credited to their authors, see each link for photo licence).</p>
+    </Panel>
+  );
+}
 function Photo() {
   const [sel, setSel] = useState<(typeof PHOTOS)[number] | null>(null); const [sp, setSp] = useState('All');
   const rows = PHOTOS.filter((p) => sp === 'All' || p.species === sp);
   return (
     <div className="space-y-3">
+      <Inat />
       <Select value={sp} onChange={setSp} options={['All', ...Array.from(new Set(PHOTOS.map((p) => p.species)))]} label="Subject" />
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">{rows.map((p) => <button key={p.id} onClick={() => setSel(p)} className="panel overflow-hidden text-left group"><div className="aspect-[4/3] flex items-end p-2 transition-transform group-hover:scale-[1.02]" style={{ background: `linear-gradient(160deg, hsl(${p.hue} 40% 30%), hsl(${p.hue + 30} 45% 10%))` }}><Camera size={14} className="text-white/50" /></div><div className="p-2"><div className="text-sm font-medium truncate">{p.title}</div><div className="text-2xs text-dim truncate">{p.place}</div></div></button>)}</div>
       <p className="text-xs text-dim">Gallery shows generated placeholders – no photo library is connected.</p>

@@ -10,7 +10,7 @@ import { SHOPPING0, HABITS0, TODAY_ITEMS } from '@/data/demo/personal';
 import { INTEGRATIONS, type IntStatus } from '@/data/demo/integrations';
 import { addDays } from '@/lib/utils';
 
-export const WIDGETS = ['briefing', 'weather', 'business', 'meteorec', 'projects', 'tasks', 'activity', 'quick'] as const;
+export const WIDGETS = ['briefing', 'weather', 'business', 'meteorec', 'projects', 'tasks', 'activity', 'commute', 'quick'] as const;
 export type WidgetId = (typeof WIDGETS)[number];
 
 interface State {
@@ -25,6 +25,7 @@ interface State {
   integrations: Record<string, IntStatus>;
   activity: ActivityItem[];
   sync: { url: string; anonKey: string; email: string; enabled: boolean };
+  prefs: { inatUser: string; commute: { out: string; outEnd: string; back: string } };
 }
 const initial = (): State => ({
   collapsed: false, aiOpen: false, range: '30d', seed: 1,
@@ -34,6 +35,7 @@ const initial = (): State => ({
   integrations: Object.fromEntries(INTEGRATIONS.map((i) => [i.id, i.status])),
   activity: ACTIVITY,
   sync: { url: '', anonKey: '', email: '', enabled: false },
+  prefs: { inatUser: '', commute: { out: '06:00', outEnd: '06:20', back: '15:00' } },
 });
 
 interface Ctx {
@@ -67,7 +69,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setToday(new Date());
     try {
       const raw = localStorage.getItem(KEY);
-      if (raw) setS((p) => ({ ...p, ...JSON.parse(raw), aiOpen: false }));
+      if (raw) setS((p) => { const j = JSON.parse(raw); const have = (j.widgets ?? []) as { id: WidgetId }[]; const widgets = [...have.filter((w) => WIDGETS.includes(w.id)), ...WIDGETS.filter((id) => !have.some((w) => w.id === id)).map((id) => ({ id, visible: true }))]; return { ...p, ...j, widgets, prefs: { ...p.prefs, ...(j.prefs ?? {}), commute: { ...p.prefs.commute, ...(j.prefs?.commute ?? {}) } }, aiOpen: false }; });
     } catch { /* ignore corrupt prototype settings */ }
     setReady(true);
   }, []);

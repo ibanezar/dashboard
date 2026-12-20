@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, CalendarClock, CloudSun, FolderKanban, Lightbulb, ListChecks, Plus, RefreshCw, SlidersHorizontal, Sparkles, Wind, Zap } from 'lucide-react';
 import { ago, projectProgress, useDays, useStore, WIDGETS, type WidgetId } from '@/lib/store';
 import { useLiveWeather } from '@/lib/openmeteo';
+import { CommuteMini } from '@/components/features/CommuteCard';
 import { useStation } from '@/lib/station';
 import { useArso, useNowcast } from '@/lib/meteorec';
 import { Badge, Btn, Check, Drawer, DemoBadge, EmptyState, Kpi, Panel, Progress, Skeleton, StatusBadge, Toggle, useFakeLoad, KV } from '@/components/ui';
@@ -23,6 +24,7 @@ const META: Record<WidgetId, { title: string; span: string; mobile: number }> = 
   projects: { title: 'Projects overview', span: 'xl:col-span-4', mobile: 7 },
   tasks: { title: 'Tasks & upcoming', span: 'xl:col-span-6', mobile: 2 },
   activity: { title: 'Recent activity', span: 'xl:col-span-6', mobile: 8 },
+  commute: { title: 'Commute · Rečica → Brnik', span: 'xl:col-span-6', mobile: 4 },
   quick: { title: 'Quick actions', span: 'xl:col-span-12', mobile: 3 },
 };
 const jitter = (v: number, seed: number, i: number) => (seed <= 1 ? v : +(v * (1 + (rng(seed * 97 + i)() - 0.5) * 0.12)).toFixed(2));
@@ -135,6 +137,7 @@ export function Overview() {
         ))}
       </ul>
     ),
+    commute: () => <CommuteMini />,
     quick: () => (
       <div className="flex gap-2 flex-wrap">
         {[
@@ -169,7 +172,7 @@ export function Overview() {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-3">
         {order.filter((w) => w.visible).map((w) => (
           <div key={w.id} className={cn(META[w.id].span, 'min-w-0')} style={{ order: META[w.id].mobile }}>
-            <Panel title={META[w.id].title} demo={w.id !== 'quick' && w.id !== 'tasks' && w.id !== 'activity' && !(w.id === 'weather' && (!!live || !!S))} className="h-full" onExpand={w.id === 'quick' ? undefined : () => setDetail(w.id)}>
+            <Panel title={META[w.id].title} demo={w.id !== 'quick' && w.id !== 'tasks' && w.id !== 'activity' && w.id !== 'commute' && !(w.id === 'weather' && (!!live || !!S))} className="h-full" onExpand={w.id === 'quick' ? undefined : () => setDetail(w.id)}>
               {loading && w.id !== 'quick' ? <div className="space-y-2"><Skeleton className="h-5 w-1/2" /><Skeleton className="h-24" /><Skeleton className="h-4 w-2/3" /></div> : body[w.id]()}
             </Panel>
           </div>
@@ -236,7 +239,7 @@ function Briefing() {
 
 function WidgetDetail({ id, meta, seo, shop }: { id: WidgetId; meta: { d: string; spend: number; revenue: number }[]; seo: { d: string; clicks: number; impressions: number }[]; shop: { d: string; revenue: number; orders: number }[] }) {
   const { s } = useStore();
-  const link = { briefing: '/ai-intelligence/', weather: '/weather/', business: '/business/', meteorec: '/meteorec/', projects: '/projects/', tasks: '/projects/', activity: '/ai-intelligence/', quick: '/overview/' }[id];
+  const link = { briefing: '/ai-intelligence/', weather: '/weather/', business: '/business/', meteorec: '/meteorec/', projects: '/projects/', tasks: '/projects/', activity: '/ai-intelligence/', commute: '/personal/?tab=commute', quick: '/overview/' }[id];
   return (
     <>
       {id === 'weather' && <><AreaC data={hourly24('Rečica ob Savinji')} x="h" series={[{ key: 'temp', name: 'Temp °C' }, { key: 'wind', name: 'Wind km/h', color: '#28B985' }]} height={200} legend xInterval={3} /><KV k="Station" v="IREICA1 (simulated)" /><KV k="Pressure" v="1016.4 hPa" /><KV k="24h rain" v="1.2 mm" /></>}

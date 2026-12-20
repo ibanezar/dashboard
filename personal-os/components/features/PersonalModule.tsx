@@ -1,4 +1,5 @@
 'use client';
+import { CommutePanel } from '@/components/features/CommuteCard';
 import { useState } from 'react';
 import { Cake, Plus, Trash2 } from 'lucide-react';
 import { useTab } from '@/hooks/useTab';
@@ -8,7 +9,7 @@ import { BIRTHDAYS, FAMILY, GOALS, REMINDERS, WEEK_REVIEW } from '@/data/demo/pe
 import { EVENTS } from '@/data/demo/notifications';
 import { addDays, cn, shortDate, uid } from '@/lib/utils';
 
-const TABS = ['today', 'calendar', 'lists', 'goals', 'habits', 'review'] as const;
+const TABS = ['today', 'commute', 'calendar', 'lists', 'goals', 'habits', 'review'] as const;
 export function PersonalModule() {
   const [tab, setTab] = useTab(TABS, 'today');
   const { s, set, today, toast } = useStore();
@@ -18,7 +19,7 @@ export function PersonalModule() {
   return (
     <div>
       <PageHeader title="Personal Life" sub="Today, upcoming, family, lists and habits. Calendar is a demo – nothing is read from a real calendar." actions={<DemoBadge />} />
-      <Tabs value={tab} onChange={setTab} className="mb-4" tabs={[{ id: 'today', label: 'Today & Upcoming' }, { id: 'calendar', label: 'Calendars' }, { id: 'lists', label: 'Lists & Reminders' }, { id: 'goals', label: 'Goals' }, { id: 'habits', label: 'Habits' }, { id: 'review', label: 'Weekly review' }]} />
+      <Tabs value={tab} onChange={setTab} className="mb-4" tabs={[{ id: 'today', label: 'Today & Upcoming' }, { id: 'commute', label: 'Commute' }, { id: 'calendar', label: 'Calendars' }, { id: 'lists', label: 'Lists & Reminders' }, { id: 'goals', label: 'Goals' }, { id: 'habits', label: 'Habits' }, { id: 'review', label: 'Weekly review' }]} />
       {tab === 'today' && (
         <div className="grid lg:grid-cols-2 gap-3">
           <Panel title={`Today · ${shortDate(today)}`} demo><ul className="space-y-1">{s.today.map((t) => <li key={t.id} className="flex items-center gap-3 py-1.5"><Check on={t.done} label={`Toggle ${t.title}`} onChange={(v) => set('today', (l) => l.map((x) => (x.id === t.id ? { ...x, done: v } : x)))} /><span className="w-12 text-xs text-dim num">{t.time}</span><span className={cn('flex-1 text-sm', t.done && 'line-through text-dim')}>{t.title}</span><Badge>{t.kind}</Badge></li>)}</ul>
@@ -26,6 +27,7 @@ export function PersonalModule() {
           <Panel title="Upcoming" demo><ul className="space-y-2.5">{[...EVENTS.map((e) => ({ id: e.id, d: e.dayIn, t: e.title, tag: e.type })), ...FAMILY.map((e) => ({ id: e.id, d: e.dayIn, t: e.title, tag: e.who })), ...BIRTHDAYS.filter((b) => b.dayIn < 15).map((b) => ({ id: b.name, d: b.dayIn, t: `${b.name}'s birthday`, tag: 'Birthday' }))].sort((a, b) => a.d - b.d).map((e) => <li key={e.id} className="flex gap-3 text-sm"><span className="w-14 text-xs text-dim num pt-0.5">{e.d === 0 ? 'Today' : shortDate(addDays(today, e.d))}</span><span className="flex-1">{e.t}</span><Badge tone={e.tag === 'Birthday' ? 'warning' : 'neutral'}>{e.tag}</Badge></li>)}</ul></Panel>
         </div>
       )}
+      {tab === 'commute' && <CommutePanel />}
       {tab === 'calendar' && (
         <div className="grid lg:grid-cols-2 gap-3">
           <Panel title="Personal calendar" demo><ul className="space-y-2">{EVENTS.map((e) => <li key={e.id} className="flex gap-3 text-sm"><span className="w-14 text-xs text-dim">{shortDate(addDays(today, e.dayIn))}</span>{e.time} · {e.title}</li>)}</ul></Panel>
