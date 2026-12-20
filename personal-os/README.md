@@ -52,3 +52,10 @@ Opombe: aktivni zavihek je v URL (`?tab=…`), zato so povezave globoke. Namesto
 
 - **iNaturalist** (`lib/inat.ts`): zadnja opažanja uporabnika v Hobbies → Photography & Nature. Uporabniško ime se vnese v aplikaciji in shrani v brskalnik.
 - **Vožnja** Rečica ob Savinji → Zgornji Brnik (`lib/commute.ts`, `CommuteCard.tsx`): najhitrejša pot (OSRM, brez prometa), vreme na treh točkah poti ob odhodu (privzeto 6:00–6:20, vsak dan), povratna pot in ocena tveganja poledice. Zavihek Commute v Personal Life in widget na Overview.
+
+## Faza 5: Google (samo branje)
+
+- Prijava prek Google Identity Services v brskalniku (`lib/google.ts`). Client ID je javen; client secret se ne uporablja. Žeton velja 1 uro in ostane v brskalniku; odjava ga prekliče.
+- Pravice: `calendar.readonly`, `gmail.readonly`, `webmasters.readonly`. Nič se ne piše ali pošilja.
+- **Koledar** (Personal Life → Today), **Gmail** neprebrano (isti zavihek), **Search Console** za meteorec.si (Meteorec → SEO Analytics in widget na Overview).
+- Povezava: Data Center → Calendar / Email / Search Console → Connect Google. Izvor `https://ibanezar.github.io` mora biti med Authorised JavaScript origins.

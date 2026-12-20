@@ -1,4 +1,5 @@
 'use client';
+import { GscPanel, useGsc } from '@/components/features/GoogleParts';
 import { useMemo, useState } from 'react';
 import { CalendarPlus, Check, CheckCircle2, Lightbulb, Sparkles } from 'lucide-react';
 import { useTab } from '@/hooks/useTab';
@@ -13,14 +14,14 @@ const TABS = ['health', 'seo', 'content', 'keywords', 'calendar', 'studio', 'com
 
 export function MeteorecModule() {
   const [tab, setTab] = useTab(TABS, 'health');
-  const days = useDays();
+  const days = useDays(); const gsc = useGsc();
   const trend = useMemo(() => seoTrend(days), [days]);
   return (
     <div>
-      <PageHeader title="Meteorec Control Center" sub="Management and analytics for Meteorec.si – SEO, content, health and monetization." actions={<DemoBadge label="SIMULATED · SEARCH CONSOLE NOT CONNECTED" />} />
+      <PageHeader title="Meteorec Control Center" sub="Management and analytics for Meteorec.si – SEO, content, health and monetization." actions={<DemoBadge label={gsc.status === 'live' ? 'SEARCH CONSOLE LIVE · REST SIMULATED' : 'SIMULATED · SEARCH CONSOLE NOT CONNECTED'} />} />
       <Tabs value={tab} onChange={setTab} className="mb-4" tabs={[{ id: 'health', label: 'Website Health' }, { id: 'seo', label: 'SEO Analytics' }, { id: 'content', label: 'Content Performance' }, { id: 'keywords', label: 'Keyword Research' }, { id: 'calendar', label: 'Content Calendar' }, { id: 'studio', label: 'Content Studio' }, { id: 'competitors', label: 'Competitors' }, { id: 'money', label: 'Monetization' }]} />
       {tab === 'health' && <Health />}
-      {tab === 'seo' && <SEO trend={trend} days={days} />}
+      {tab === 'seo' && <div className="space-y-3"><GscPanel /><SEO trend={trend} days={days} live={gsc.status === 'live'} /></div>}
       {tab === 'content' && <Panel title="Top pages" demo><DataTable rows={pages.map((p) => ({ ...p, id: p.url }))} cols={[{ key: 'title', label: 'Page', render: (p) => <div><div className="font-medium">{p.title}</div><div className="text-2xs text-dim">{p.url}</div></div> }, { key: 'visits', label: 'Visits', align: 'right', render: (p) => fmtNum(p.visits) }, { key: 'clicks', label: 'Clicks', align: 'right', render: (p) => fmtNum(p.clicks) }, { key: 'ctr', label: 'CTR %', align: 'right' }, { key: 'pos', label: 'Avg pos', align: 'right' }, { key: 'lcp', label: 'LCP s', align: 'right', render: (p) => <span className={p.lcp > 2.5 ? 'text-warning' : ''}>{p.lcp}</span> }]} initialSort={{ key: 'visits', dir: -1 }} /></Panel>}
       {tab === 'keywords' && <Keywords />}
       {tab === 'calendar' && <Calendar />}
@@ -42,12 +43,12 @@ function Health() {
     </div>
   );
 }
-function SEO({ trend, days }: { trend: ReturnType<typeof seoTrend>; days: number }) {
+function SEO({ trend, days, live }: { trend: ReturnType<typeof seoTrend>; days: number; live?: boolean }) {
   const [m, setM] = useState('clicks');
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3"><Kpi label="Organic clicks" value={fmtCompact(sum(trend.map((t) => t.clicks)))} delta={8.4} /><Kpi label="Impressions" value={fmtCompact(sum(trend.map((t) => t.impressions)))} delta={5.9} /><Kpi label="CTR" value="4.1%" delta={0.2} /><Kpi label="Avg position" value="9.8" delta={-3.4} invert sub="lower is better" /></div>
-      <Panel title={`Search performance · last ${days} days`} demo actions={<Select value={m} onChange={setM} options={['clicks', 'impressions', 'ctr', 'pos']} label="Metric" />}><AreaC data={trend} x="d" series={[{ key: m, name: m }]} height={260} yDomain={m === 'pos' ? ['auto', 'auto'] : undefined} /></Panel>
+      {!live && <div className="grid grid-cols-2 xl:grid-cols-4 gap-3"><Kpi label="Organic clicks" value={fmtCompact(sum(trend.map((t) => t.clicks)))} delta={8.4} /><Kpi label="Impressions" value={fmtCompact(sum(trend.map((t) => t.impressions)))} delta={5.9} /><Kpi label="CTR" value="4.1%" delta={0.2} /><Kpi label="Avg position" value="9.8" delta={-3.4} invert sub="lower is better" /></div>}
+      {!live && <Panel title={`Search performance · last ${days} days`} demo actions={<Select value={m} onChange={setM} options={['clicks', 'impressions', 'ctr', 'pos']} label="Metric" />}><AreaC data={trend} x="d" series={[{ key: m, name: m }]} height={260} yDomain={m === 'pos' ? ['auto', 'auto'] : undefined} /></Panel>}
       <div className="grid lg:grid-cols-2 gap-3">
         <Panel title="Rising positions" demo><ul className="space-y-1.5 text-sm">{keywords.filter((k) => k.pos < k.prev).sort((a, b) => a.pos - a.prev - (b.pos - b.prev)).slice(0, 5).map((k) => <li key={k.kw} className="flex justify-between"><span>{k.kw}</span><span className="text-success num">▲ {(k.prev - k.pos).toFixed(1)} → {k.pos}</span></li>)}</ul></Panel>
         <Panel title="Falling positions" demo><ul className="space-y-1.5 text-sm">{keywords.filter((k) => k.pos > k.prev).map((k) => <li key={k.kw} className="flex justify-between"><span>{k.kw}</span><span className="text-critical num">▼ {(k.pos - k.prev).toFixed(1)} → {k.pos}</span></li>)}</ul></Panel>

@@ -1,4 +1,5 @@
 'use client';
+import { CalendarPanel, InboxPanel } from '@/components/features/GoogleParts';
 import { CommutePanel } from '@/components/features/CommuteCard';
 import { useState } from 'react';
 import { Cake, Plus, Trash2 } from 'lucide-react';
@@ -18,10 +19,11 @@ export function PersonalModule() {
   const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   return (
     <div>
-      <PageHeader title="Personal Life" sub="Today, upcoming, family, lists and habits. Calendar is a demo – nothing is read from a real calendar." actions={<DemoBadge />} />
+      <PageHeader title="Personal Life" sub="Today, upcoming, family, lists and habits. Google Calendar and Gmail are live once connected (Data Center); the rest is demo." actions={<DemoBadge />} />
       <Tabs value={tab} onChange={setTab} className="mb-4" tabs={[{ id: 'today', label: 'Today & Upcoming' }, { id: 'commute', label: 'Commute' }, { id: 'calendar', label: 'Calendars' }, { id: 'lists', label: 'Lists & Reminders' }, { id: 'goals', label: 'Goals' }, { id: 'habits', label: 'Habits' }, { id: 'review', label: 'Weekly review' }]} />
       {tab === 'today' && (
         <div className="grid lg:grid-cols-2 gap-3">
+          <CalendarPanel /><InboxPanel />
           <Panel title={`Today · ${shortDate(today)}`} demo><ul className="space-y-1">{s.today.map((t) => <li key={t.id} className="flex items-center gap-3 py-1.5"><Check on={t.done} label={`Toggle ${t.title}`} onChange={(v) => set('today', (l) => l.map((x) => (x.id === t.id ? { ...x, done: v } : x)))} /><span className="w-12 text-xs text-dim num">{t.time}</span><span className={cn('flex-1 text-sm', t.done && 'line-through text-dim')}>{t.title}</span><Badge>{t.kind}</Badge></li>)}</ul>
             <div className="mt-3 text-xs text-dim">{s.today.filter((t) => t.done).length} / {s.today.length} done</div><Progress value={(s.today.filter((t) => t.done).length / s.today.length) * 100} tone="success" /></Panel>
           <Panel title="Upcoming" demo><ul className="space-y-2.5">{[...EVENTS.map((e) => ({ id: e.id, d: e.dayIn, t: e.title, tag: e.type })), ...FAMILY.map((e) => ({ id: e.id, d: e.dayIn, t: e.title, tag: e.who })), ...BIRTHDAYS.filter((b) => b.dayIn < 15).map((b) => ({ id: b.name, d: b.dayIn, t: `${b.name}'s birthday`, tag: 'Birthday' }))].sort((a, b) => a.d - b.d).map((e) => <li key={e.id} className="flex gap-3 text-sm"><span className="w-14 text-xs text-dim num pt-0.5">{e.d === 0 ? 'Today' : shortDate(addDays(today, e.d))}</span><span className="flex-1">{e.t}</span><Badge tone={e.tag === 'Birthday' ? 'warning' : 'neutral'}>{e.tag}</Badge></li>)}</ul></Panel>

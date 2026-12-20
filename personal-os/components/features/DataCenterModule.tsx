@@ -1,4 +1,6 @@
 'use client';
+import { GoogleForm } from '@/components/features/GoogleParts';
+import { useGoogle } from '@/lib/google';
 import { useState } from 'react';
 import { Plug } from 'lucide-react';
 import { useStore } from '@/lib/store';
@@ -13,24 +15,26 @@ export function DataCenterModule() {
   const [f, setF] = useState<'all' | IntStatus>('all'); const [sel, setSel] = useState<Integration | null>(null);
   const lw = useLiveWeather('Rečica ob Savinji');
   const stn = useStation();
-  const sync = useSyncStatus();
+  const sync = useSyncStatus(); const goog = useGoogle(); const GMAP = { calendar: 'calendar', email: 'gmail', gsc: 'gsc' } as const;
   const statusOf = (i: Integration): IntStatus => {
     if (i.id === 'weather') return lw.status === 'live' ? 'Connected' : 'Demo';
+    if (i.id === 'calendar' || i.id === 'email' || i.id === 'gsc') return goog.signedIn && goog.scopes.includes(GMAP[i.id]) ? 'Connected' : 'Not connected';
     if (i.id === 'tcg') return s.tcg.some((c) => c.live) ? 'Connected' : 'Demo';
     if (i.id === 'supabase') return sync.state === 'ok' || sync.state === 'syncing' ? 'Connected' : 'Not connected';
     return s.integrations[i.id];
   };
   const lastSync = (i: Integration) => {
     if (i.id === 'weather') return lw.status === 'live' ? new Date(lw.data.fetchedAt).toLocaleTimeString('en-GB') : lw.status === 'loading' ? 'Loading…' : 'Failed – showing simulated data';
+    if (i.id === 'calendar' || i.id === 'email' || i.id === 'gsc') return goog.signedIn && goog.scopes.includes(GMAP[i.id]) ? `Session until ${new Date(goog.expiresAt).toLocaleTimeString('en-GB')}` : 'Never';
     if (i.id === 'tcg') { const t = Math.max(0, ...s.tcg.map((c) => c.priceAt ?? 0)); return t ? new Date(t).toLocaleTimeString('en-GB') : 'Not refreshed yet'; }
     if (i.id === 'supabase') return sync.at ? new Date(sync.at).toLocaleTimeString('en-GB') : 'Never';
     return statusOf(i) === 'Not connected' ? 'Never' : i.lastSync;
   };
-  const real = (i: Integration) => ['weather', 'supabase', 'tcg'].includes(i.id);
+  const real = (i: Integration) => ['weather', 'supabase', 'tcg', 'calendar', 'email', 'gsc'].includes(i.id);
   const list = INTEGRATIONS.filter((i) => f === 'all' || statusOf(i) === f);
   return (
     <div>
-      <PageHeader title="Data Center" sub="Live today: Open-Meteo, station IREICA1, ARSO warnings and radar, CoinGecko, card prices (Pokémon, Yu-Gi-Oh!) and Supabase (your data). Everything else is still simulated and never asks for credentials." actions={<DemoBadge label="LIVE + SIMULATED / NOT CONNECTED" />} />
+      <PageHeader title="Data Center" sub="Live today: Google (Calendar, Gmail, Search Console), Open-Meteo, station IREICA1, ARSO warnings and radar, CoinGecko, card prices (Pokémon, Yu-Gi-Oh!) and Supabase (your data). Everything else is still simulated and never asks for credentials." actions={<DemoBadge label="LIVE + SIMULATED / NOT CONNECTED" />} />
       <div className="mb-4"><Segment value={f} onChange={setF} options={[{ id: 'all', label: 'All' }, { id: 'Connected', label: 'Connected' }, { id: 'Demo', label: 'Demo' }, { id: 'Not connected', label: 'Not connected' }]} /></div>
       <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
         {list.map((i) => (
@@ -53,6 +57,7 @@ export function DataCenterModule() {
         <Btn variant="outline" onClick={lw.retry}>Refresh now</Btn>
       </Drawer>
 
+      <Drawer open={!!sel && ['calendar', 'email', 'gsc'].includes(sel.id)} onClose={() => setSel(null)} title={sel?.name ?? ''} sub="Google sign-in · read-only" width={480}><GoogleForm /></Drawer>
       <Drawer open={!!sel && !real(sel)} onClose={() => setSel(null)} title={sel?.name ?? ''} sub="Configuration preview (no real connection)"
         footer={sel && !real(sel) && <Btn variant="primary" onClick={() => { set('integrations', (m) => ({ ...m, [sel.id]: m[sel.id] === 'Demo' ? 'Not connected' : 'Demo' })); toast(s.integrations[sel.id] === 'Demo' ? 'Set to Not connected' : 'Demo data enabled (simulated)'); setSel(null); }}>{s.integrations[sel.id] === 'Demo' ? 'Switch to Not connected' : 'Enable demo data'}</Btn>}>
         {sel && !real(sel) && <>

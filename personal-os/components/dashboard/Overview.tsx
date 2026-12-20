@@ -1,4 +1,5 @@
 'use client';
+import { useGsc } from '@/components/features/GoogleParts';
 import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, CalendarClock, CloudSun, FolderKanban, Lightbulb, ListChecks, Plus, RefreshCw, SlidersHorizontal, Sparkles, Wind, Zap } from 'lucide-react';
@@ -34,7 +35,7 @@ export function Overview() {
   const lw = useLiveWeather('Rečica ob Savinji');
   const live = lw.status === 'live' ? lw.data : null;
   const stn = useStation();
-  const arso = useArso(); const nc = useNowcast();
+  const arso = useArso(); const nc = useNowcast(); const gsc = useGsc();
   const arsoTop = arso.status === 'live' ? [...arso.data].sort((a, b) => ['green', 'yellow', 'orange', 'red'].indexOf(b.level) - ['green', 'yellow', 'orange', 'red'].indexOf(a.level)).find((a) => a.level !== 'green') : undefined;
   const ncV = nc.status === 'live' ? nc.data.villages.find((v) => v.id === 'recica') : undefined;
   const S = stn.status === 'live' ? stn.data.now : null;
@@ -90,9 +91,14 @@ export function Overview() {
     ),
     meteorec: () => (
       <div className="space-y-2">
+        {gsc.status === 'live' ? <>
+          <div className="grid grid-cols-3 gap-2 text-center"><Mini l="Clicks" v={fmtCompact(gsc.data!.totals.clicks)} d={gsc.data!.prev.clicks ? ((gsc.data!.totals.clicks - gsc.data!.prev.clicks) / gsc.data!.prev.clicks) * 100 : undefined} /><Mini l="Avg position" v={gsc.data!.totals.pos.toFixed(1)} /><Mini l="CTR" v={`${(gsc.data!.totals.ctr * 100).toFixed(1)}%`} /></div>
+          <AreaC data={gsc.data!.days.map((x) => ({ d: x.d.slice(5), clicks: x.clicks }))} x="d" series={[{ key: 'clicks', name: 'Clicks', color: '#35A7E8' }]} height={110} xInterval={Math.max(1, Math.floor(gsc.data!.days.length / 5))} />
+          <div className="flex items-center gap-1.5 text-xs text-success"><span className="w-1.5 h-1.5 rounded-full bg-success" />Live · Search Console ({gsc.data!.site})</div>
+        </> : <>
         <div className="grid grid-cols-3 gap-2 text-center"><Mini l="Organic clicks" v={fmtCompact(clicks)} d={clicksD} /><Mini l="Avg position" v="9.8" /><Mini l="CTR" v="4.1%" /></div>
         <AreaC data={seo} x="d" series={[{ key: 'clicks', name: 'Clicks', color: '#35A7E8' }]} height={110} xInterval={Math.floor(days / 5)} />
-        <div className="flex items-center gap-1.5 text-xs text-warning"><AlertTriangle size={12} />LCP above target on 38 URLs</div>
+        <div className="flex items-center gap-1.5 text-xs text-warning"><AlertTriangle size={12} />LCP above target on 38 URLs (simulated; connect Google in Data Center for real Search Console data)</div></>}
       </div>
     ),
     projects: () => (
@@ -172,7 +178,7 @@ export function Overview() {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-3">
         {order.filter((w) => w.visible).map((w) => (
           <div key={w.id} className={cn(META[w.id].span, 'min-w-0')} style={{ order: META[w.id].mobile }}>
-            <Panel title={META[w.id].title} demo={w.id !== 'quick' && w.id !== 'tasks' && w.id !== 'activity' && w.id !== 'commute' && !(w.id === 'weather' && (!!live || !!S))} className="h-full" onExpand={w.id === 'quick' ? undefined : () => setDetail(w.id)}>
+            <Panel title={META[w.id].title} demo={w.id !== 'quick' && w.id !== 'tasks' && w.id !== 'activity' && w.id !== 'commute' && !(w.id === 'meteorec' && gsc.status === 'live') && !(w.id === 'weather' && (!!live || !!S))} className="h-full" onExpand={w.id === 'quick' ? undefined : () => setDetail(w.id)}>
               {loading && w.id !== 'quick' ? <div className="space-y-2"><Skeleton className="h-5 w-1/2" /><Skeleton className="h-24" /><Skeleton className="h-4 w-2/3" /></div> : body[w.id]()}
             </Panel>
           </div>
